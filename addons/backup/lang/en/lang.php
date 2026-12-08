@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'permissions' => [
+        'manage_backups' => 'Manage backups',
+    ],
     'settings' => [
         'title' => 'Backup',
         'description' => 'Configure automatic backups and destinations.',

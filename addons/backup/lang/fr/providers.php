@@ -39,6 +39,10 @@ return [
         'endpoint' => 'Endpoint',
         'use_path_style_endpoint' => 'Utiliser Path Style Endpoint',
         'base_path' => 'Chemin racine',
+        'id' => 'ID client',
+        'client_secret' => 'Secret client',
+        'refresh_token' => 'Jeton de rafraîchissement',
+        'folder' => 'ID du dossier',
     ],
     'logs' => 'Historique des sauvegardes',
     'log' => [
