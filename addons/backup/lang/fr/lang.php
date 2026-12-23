@@ -50,6 +50,15 @@ return [
         'restore_no_recorded_checksum' => 'Cette installation n\'a pas enregistré l\'empreinte de cette archive, elle ne peut pas être restaurée depuis cette page. Pour l\'accepter, lancez la commande backup:trust avec son identifiant sur le serveur.',
         'restore_checksum_mismatch' => 'Le contenu de cette archive ne correspond pas à son empreinte enregistrée, la restauration est annulée.',
     ],
+    'trust' => [
+        'not_migrated' => 'Le journal des sauvegardes n\'a pas encore la colonne des empreintes : lancez d\'abord les migrations (php artisan migrate).',
+        'no_provider' => 'Aucun journal de sauvegarde ne désigne le fournisseur de cette archive : précisez-le avec l\'option --provider.',
+        'not_found' => 'Cette archive est introuvable chez le fournisseur :provider.',
+        'summary' => 'Archive :id, fournisseur :provider, empreinte SHA-256 :checksum',
+        'changed' => 'Une autre empreinte est déjà enregistrée pour cette archive : son contenu a changé depuis.',
+        'confirm' => 'Enregistrer cette empreinte ? L\'archive pourra ensuite être restaurée depuis l\'administration.',
+        'recorded' => 'Empreinte enregistrée.',
+    ],
     'types' => [
         'full' => 'Base & Storage',
         'database' => 'Base de données uniquement',

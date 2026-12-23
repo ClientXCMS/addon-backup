@@ -50,6 +50,15 @@ return [
         'restore_no_recorded_checksum' => 'This installation has not recorded the fingerprint of this archive, so it cannot be restored from this page. To accept it, run the backup:trust command with its identifier on the server.',
         'restore_checksum_mismatch' => 'The content of this archive does not match its recorded fingerprint, the restoration is cancelled.',
     ],
+    'trust' => [
+        'not_migrated' => 'The backup log does not have the fingerprint column yet: run the migrations first (php artisan migrate).',
+        'no_provider' => 'No backup log names the provider of this archive: give it with the --provider option.',
+        'not_found' => 'This archive cannot be found on the provider :provider.',
+        'summary' => 'Archive :id, provider :provider, SHA-256 fingerprint :checksum',
+        'changed' => 'Another fingerprint is already recorded for this archive: its content has changed since.',
+        'confirm' => 'Record this fingerprint? The archive can then be restored from the administration.',
+        'recorded' => 'Fingerprint recorded.',
+    ],
     'types' => [
         'full' => 'Database & Storage',
         'database' => 'Database only',
