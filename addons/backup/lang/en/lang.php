@@ -49,6 +49,8 @@ return [
         'no_selection' => 'Please select at least one element to backup.',
         'restore_no_recorded_checksum' => 'This installation has not recorded the fingerprint of this archive, so it cannot be restored from this page. To accept it, run the backup:trust command with its identifier on the server.',
         'restore_checksum_mismatch' => 'The content of this archive does not match its recorded fingerprint, the restoration is cancelled.',
+        'restore_import_cancelled' => 'The import of the database failed and was cancelled: the database is as it was. The cause is written in the application log.',
+        'restore_import_interrupted' => 'The import of the database stopped before its end: the database is only partly restored. The cause is written in the application log: fix it, then run the restoration again.',
     ],
     'trust' => [
         'not_migrated' => 'The backup log does not have the fingerprint column yet: run the migrations first (php artisan migrate).',

@@ -2,9 +2,12 @@
 
 namespace App\Addons\Backup\Services;
 
+use App\Addons\Backup\Backup\DumpImporter;
 use App\Addons\Backup\Exceptions\BackupException;
 use App\Addons\Backup\Models\BackupLog;
 use App\Addons\Backup\Support\ZipHelper;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -104,33 +107,17 @@ class RestoreService
         $connection = config("database.connections.$connectionName");
         $driver = $connection['driver'] ?? $connectionName;
 
-        match ($driver) {
-            'mysql', 'mariadb' => $this->importMysql($connection, $filePath),
-            'pgsql' => $this->importPostgres($connection, $filePath),
-            'sqlite' => $this->importSqlite($connection, $filePath),
-            default => throw BackupException::unsupportedDriver($driver),
-        };
-    }
-
-    protected function importMysql(array $connection, string $filePath): void
-    {
-        $command = [
-            'mysql',
-            '--host=' . (string) ($connection['host'] ?? '127.0.0.1'),
-            '--port=' . (string) ($connection['port'] ?? 3306),
-            '--user=' . (string) $connection['username'],
-            (string) $connection['database'],
-        ];
-
-        if (! empty($connection['unix_socket'])) {
-            $command[] = '--socket=' . (string) $connection['unix_socket'];
+        try {
+            match ($driver) {
+                'mysql', 'mariadb' => (new DumpImporter(DB::connection()))->import($filePath),
+                'pgsql' => $this->importPostgres($connection, $filePath),
+                'sqlite' => $this->importSqlite($connection, $filePath),
+                default => throw BackupException::unsupportedDriver($driver),
+            };
+        } finally {
+            // What the application remembers of the database (settings, catalogue) is older than what the import wrote.
+            Cache::flush();
         }
-
-        $handle = fopen($filePath, 'r');
-        $process = new Process($command, null, empty($connection['password']) ? [] : ['MYSQL_PWD' => $connection['password']]);
-        $process->setInput($handle);
-        $this->runProcess($process);
-        fclose($handle);
     }
 
     protected function importPostgres(array $connection, string $filePath): void

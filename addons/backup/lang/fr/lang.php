@@ -49,6 +49,8 @@ return [
         'no_selection' => 'Veuillez sélectionner au moins un élément à sauvegarder.',
         'restore_no_recorded_checksum' => 'Cette installation n\'a pas enregistré l\'empreinte de cette archive, elle ne peut pas être restaurée depuis cette page. Pour l\'accepter, lancez la commande backup:trust avec son identifiant sur le serveur.',
         'restore_checksum_mismatch' => 'Le contenu de cette archive ne correspond pas à son empreinte enregistrée, la restauration est annulée.',
+        'restore_import_cancelled' => 'L\'import de la base a échoué et a été annulé : la base est restée telle qu\'elle était. La cause est écrite dans le journal de l\'application.',
+        'restore_import_interrupted' => 'L\'import de la base s\'est arrêté avant la fin : la base n\'est restaurée qu\'en partie. La cause est écrite dans le journal de l\'application : corrigez-la, puis relancez la restauration.',
     ],
     'trust' => [
         'not_migrated' => 'Le journal des sauvegardes n\'a pas encore la colonne des empreintes : lancez d\'abord les migrations (php artisan migrate).',

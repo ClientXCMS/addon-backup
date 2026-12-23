@@ -42,7 +42,7 @@ class BackupDumper
             'compress' => self::NONE,
             'init_commands' => [],
             'no-data' => [],
-            'add-drop-table' => false,
+            'add-drop-table' => true,
             'add-drop-trigger' => true,
             'add-locks' => true,
             'complete-insert' => false,
@@ -183,7 +183,7 @@ class BackupDumper
 
     private function getTableStructure($tableName)
     {
-        if ($this->dumpSettings['no-create-info']) {
+        if (! $this->dumpSettings['no-create-info']) {
             $ret = '';
             if ($this->dumpSettings['skip-comments']) {
                 $ret = PHP_EOL . "--" . PHP_EOL . "-- Table structure for table `$tableName`" . PHP_EOL . "--" . PHP_EOL . PHP_EOL;
@@ -269,20 +269,20 @@ class BackupDumper
 
         foreach ($resultSet as $row) {
             $vals = $this->prepareColumnValues($tableName, $row);
-            if ($onlyOnce || $this->dumpSettings['extended-insert']) {
+            if ($onlyOnce || ! $this->dumpSettings['extended-insert']) {
                 $lineSize += $this->compressManager->write("INSERT$ignore INTO `$tableName` VALUES (" . implode(",", $vals) . ")");
                 $onlyOnce = false;
             } else {
                 $lineSize += $this->compressManager->write(",(" . implode(",", $vals) . ")");
             }
-            if ($lineSize > $this->dumpSettings['net_buffer_length'] || $this->dumpSettings['extended-insert']) {
+            if ($lineSize > $this->dumpSettings['net_buffer_length'] || ! $this->dumpSettings['extended-insert']) {
                 $onlyOnce = true;
                 $lineSize = $this->compressManager->write(";" . PHP_EOL);
             }
         }
         $resultSet->closeCursor();
 
-        if ($onlyOnce) {
+        if (! $onlyOnce) {
             $this->compressManager->write(";" . PHP_EOL);
         }
 
