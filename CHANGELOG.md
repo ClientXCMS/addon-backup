@@ -4,6 +4,28 @@ Toutes les modifications notables de l'extension Sauvegarde sont consignées ici
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [1.1.1] - 2026-12-24
+
+### Corrigé
+
+- Restaurer la base depuis la page aboutit sur l'installation qui a créé la sauvegarde : la base retrouve l'état de la sauvegarde, structure comprise.
+- Avec plusieurs fournisseurs actifs, la tâche planifiée écrit chaque archive sur le stockage de son fournisseur et applique à chaque stockage sa propre durée de conservation. La page liste chaque archive sous le fournisseur qui la garde.
+
+### Modifié
+
+- L'export de la base écrit la structure de chaque table (`DROP TABLE IF EXISTS`, `CREATE TABLE`) avant ses lignes, regroupées en instructions d'un mégaoctet environ. Une archive se restaure après un changement de structure : chaque table de l'archive revient telle qu'elle était, table `migrations` comprise.
+- La restauration rejoue l'export par la connexion de l'application : le client en ligne de commande `mysql` n'est plus nécessaire sur le serveur.
+- Une archive créée par une version jusqu'à 1.1.0 ne contient que des lignes. Elle se restaure sur l'installation qui l'a créée tant que ses tables ont gardé les mêmes colonnes : elles sont vidées puis remplies dans une seule transaction, et le journal des sauvegardes reste tel qu'il est. Si une table n'a plus le même nombre de colonnes, l'import est annulé et la base reste telle qu'elle était.
+- Un import qui échoue affiche un message qui dit si la base est restée telle qu'elle était ou n'est restaurée qu'en partie. La cause est écrite dans le journal de l'application (`Database restore failed`).
+- Après un import, le cache de l'application est vidé : les réglages et le catalogue sont relus dans la base restaurée.
+
+### Après la mise à jour
+
+- Aucune migration.
+- Lancez une nouvelle sauvegarde : elle seule contient la structure des tables. Une archive plus ancienne reste restaurable tant que ses tables ont gardé les mêmes colonnes. Après une mise à jour qui en a remplacé une par une autre, ne la restaurez pas : ses valeurs iraient dans la mauvaise colonne.
+- Avec plusieurs fournisseurs actifs, chaque passage de la tâche planifiée écrivait jusqu'ici toutes ses archives sur le stockage du premier fournisseur traité, et la durée de conservation des autres s'y appliquait. La page liste désormais ces archives sous le fournisseur qui les garde, d'où elles se téléchargent et se suppriment. Pour en restaurer une que le journal attribue à un autre fournisseur, acceptez-la chez celui qui la garde par `php artisan backup:trust <identifiant> --provider=<id>`.
+- Une restauration de la base supprime puis recrée chaque table de l'archive : lancez-la à un moment calme. Une table créée après la sauvegarde n'est pas dans l'archive, elle reste en place. Après avoir restauré une archive antérieure à une mise à jour, relancez `php artisan migrate`. Si une migration s'arrête parce que sa table existe déjà, cette table date d'après la sauvegarde : supprimez-la, puis relancez la commande.
+
 ## [1.1.0] - 2026-12-23
 
 ### Ajouté
