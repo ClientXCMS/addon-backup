@@ -15,11 +15,16 @@ use Illuminate\Support\Str;
 
 abstract class AbstractDiskBackupDestination implements BackupDestination
 {
+    private Filesystem $filesystem;
+
     public function __construct(
         protected string $disk,
         protected string $providerName,
         protected string $basePath = 'backups'
-    ) {}
+    ) {
+        // Built now, from the configuration of this provider: the manager keeps a named disk for the whole process, whatever its configuration becomes.
+        $this->filesystem = Storage::build(config('filesystems.disks.'.$disk));
+    }
 
     public function store(string $pathToBackupDirectory): StoredBackup
     {
@@ -120,7 +125,7 @@ abstract class AbstractDiskBackupDestination implements BackupDestination
 
     protected function filesystem(): Filesystem
     {
-        return Storage::disk($this->disk);
+        return $this->filesystem;
     }
 
     protected function zipPath(string $identifier): string

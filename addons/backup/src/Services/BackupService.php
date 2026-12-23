@@ -98,8 +98,7 @@ class BackupService
     {
         // First try via logs
         $log = \App\Addons\Backup\Models\BackupLog::where('identifier', $identifier)->first();
-        if ($log && $log->provider) {
-            $this->forProvider($log->provider);
+        if ($log && $log->provider && $this->forProvider($log->provider)->getDestination()->getBackup($identifier)) {
             return $this->destination;
         }
 
