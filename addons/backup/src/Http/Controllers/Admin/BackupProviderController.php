@@ -55,6 +55,8 @@ class BackupProviderController extends AbstractCrudController
 
     public function store(Request $request)
     {
+        $this->checkPermission('create');
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'driver' => 'required|string|in:local,ftp,sftp,s3,google',
@@ -72,6 +74,8 @@ class BackupProviderController extends AbstractCrudController
 
     public function show(BackupProvider $provider)
     {
+        $this->checkPermission('show', $provider);
+
         $params = [
             'item' => $provider,
             'drivers' => $this->getDrivers(),
@@ -89,7 +93,8 @@ class BackupProviderController extends AbstractCrudController
 
     public function update(Request $request, BackupProvider $provider)
     {
-        
+        $this->checkPermission('update', $provider);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'driver' => 'required|string|in:local,ftp,sftp,s3,google',
@@ -107,6 +112,8 @@ class BackupProviderController extends AbstractCrudController
     
     public function destroy(BackupProvider $provider)
     {
+        $this->checkPermission('delete', $provider);
+
         $provider->delete();
         return $this->destroyRedirect($provider);
     }

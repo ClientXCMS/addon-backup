@@ -44,12 +44,63 @@ class BackupProviderAccessTest extends TestCase
         $this->get(route('admin.backups.providers.create'))->assertForbidden();
     }
 
+    #[DataProvider('rolesWithoutThePermission')]
+    public function test_creating_a_provider_needs_the_permission(array $permissions): void
+    {
+        $this->be($this->member($permissions), 'admin');
+
+        $this->post(route('admin.backups.providers.store'), $this->form('Offsite'))->assertForbidden();
+
+        $this->assertSame(0, BackupProvider::count());
+    }
+
+    #[DataProvider('rolesWithoutThePermission')]
+    public function test_reading_a_provider_needs_the_permission(array $permissions): void
+    {
+        $provider = $this->provider('Offsite', ['password' => self::CREDENTIAL]);
+        $this->be($this->member($permissions), 'admin');
+
+        $this->get(route('admin.backups.providers.show', $provider))->assertForbidden()->assertDontSee(self::CREDENTIAL);
+    }
+
+    #[DataProvider('rolesWithoutThePermission')]
+    public function test_changing_a_provider_needs_the_permission(array $permissions): void
+    {
+        $provider = $this->provider('Offsite', ['password' => self::CREDENTIAL]);
+        $this->be($this->member($permissions), 'admin');
+
+        $this->put(route('admin.backups.providers.update', $provider), $this->form('Renamed', 'elsewhere'))->assertForbidden();
+
+        $this->assertSame('Offsite', $provider->fresh()->name);
+        $this->assertSame($provider->configuration, $provider->fresh()->configuration);
+    }
+
+    #[DataProvider('rolesWithoutThePermission')]
+    public function test_deleting_a_provider_needs_the_permission(array $permissions): void
+    {
+        $provider = $this->provider();
+        $this->be($this->member($permissions), 'admin');
+
+        $this->delete(route('admin.backups.providers.destroy', $provider))->assertForbidden();
+
+        $this->assertNotNull($provider->fresh());
+    }
+
     public static function rolesWithoutThePermission(): array
     {
         return [
             'a role with other permissions' => [['admin.manage_extensions', 'admin.manage_settings']],
             'a role with no permission' => [[]],
         ];
+    }
+
+    public function test_the_permission_is_asked_before_the_form_is_read(): void
+    {
+        $provider = $this->provider();
+        $this->be($this->member(['admin.show_customers']), 'admin');
+
+        $this->post(route('admin.backups.providers.store'), [])->assertForbidden();
+        $this->put(route('admin.backups.providers.update', $provider), [])->assertForbidden();
     }
 
     private function assertProvidersAreManaged(): void
