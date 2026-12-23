@@ -103,6 +103,30 @@ class BackupProviderAccessTest extends TestCase
         $this->put(route('admin.backups.providers.update', $provider), [])->assertForbidden();
     }
 
+    public function test_each_refused_action_is_logged_with_the_member_and_the_provider(): void
+    {
+        $provider = $this->provider('Offsite', ['password' => self::CREDENTIAL]);
+        $member = $this->member(['admin.show_customers']);
+        $this->be($member, 'admin');
+
+        $this->get(route('admin.backups.providers.index'));
+        $this->get(route('admin.backups.providers.create'));
+        $this->post(route('admin.backups.providers.store'), $this->form('Offsite'));
+        $this->get(route('admin.backups.providers.show', $provider));
+        $this->put(route('admin.backups.providers.update', $provider), $this->form('Renamed'));
+        $this->delete(route('admin.backups.providers.destroy', $provider));
+
+        $refusal = fn (string $action, ?int $provider) => ['level' => 'warning', 'action' => $action, 'provider_id' => $provider, 'admin_id' => $member->id];
+        $this->assertSame([
+            $refusal('showAny', null),
+            $refusal('create', null),
+            $refusal('create', null),
+            $refusal('show', $provider->id),
+            $refusal('update', $provider->id),
+            $refusal('delete', $provider->id),
+        ], $this->logged(self::REFUSAL));
+    }
+
     private function assertProvidersAreManaged(): void
     {
         $this->get(route('admin.backups.providers.index'))->assertOk();

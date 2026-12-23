@@ -4,7 +4,10 @@ namespace App\Addons\Backup\Http\Controllers\Admin;
 
 use App\Addons\Backup\Models\BackupProvider;
 use App\Http\Controllers\Admin\AbstractCrudController;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BackupProviderController extends AbstractCrudController
 {
@@ -116,6 +119,21 @@ class BackupProviderController extends AbstractCrudController
 
         $provider->delete();
         return $this->destroyRedirect($provider);
+    }
+
+    protected function checkPermission(string $action, ?Model $model = null)
+    {
+        try {
+            parent::checkPermission($action, $model);
+        } catch (HttpException $exception) {
+            Log::warning('Backup provider action refused', [
+                'action' => $action,
+                'provider_id' => $model?->getKey(),
+                'admin_id' => auth('admin')->id(),
+            ]);
+
+            throw $exception;
+        }
     }
 
     private function getDrivers()
