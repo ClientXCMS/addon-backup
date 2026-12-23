@@ -4,6 +4,8 @@ use App\Addons\Backup\Models\BackupLog;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 require_once __DIR__.'/Fixtures/LoadsBackupAddon.php';
@@ -127,6 +129,123 @@ class BackupRestoreTest extends TestCase
         $this->assertNotNull($second->fresh()->last_run_at);
     }
 
+    #[DataProvider('sections')]
+    public function test_an_archive_this_installation_did_not_create_is_not_restored(string $section): void
+    {
+        $member = $this->member();
+        $this->keep('current');
+        $this->dropArchive($this->provider(), 'dropped-on-the-storage', '-- dropped on the storage');
+
+        $response = $this->restore($member, 'dropped-on-the-storage', $section);
+
+        $this->assertRefused($response, 'restore_no_recorded_checksum');
+    }
+
+    #[DataProvider('sections')]
+    public function test_an_archive_made_before_fingerprints_were_recorded_is_not_restored(string $section): void
+    {
+        $member = $this->member();
+        $identifier = $this->backUpFromThePage($member, $this->provider(), ['include_database' => 'on', 'include_storage' => 'on']);
+        BackupLog::where('identifier', $identifier)->update(['checksum' => null]);
+        $this->keep('current');
+
+        $response = $this->restore($member, $identifier, $section);
+
+        $this->assertRefused($response, 'restore_no_recorded_checksum');
+    }
+
+    #[DataProvider('sections')]
+    public function test_an_archive_changed_on_the_storage_is_not_restored(string $section): void
+    {
+        $member = $this->member();
+        $provider = $this->provider();
+        $identifier = $this->backUpFromThePage($member, $provider, ['include_database' => 'on', 'include_storage' => 'on']);
+        $this->dropArchive($provider, $identifier, '-- changed on the storage');
+        $this->keep('current');
+
+        $response = $this->restore($member, $identifier, $section);
+
+        $this->assertRefused($response, 'restore_checksum_mismatch');
+    }
+
+    public static function sections(): array
+    {
+        return ['the database' => ['db'], 'the files' => ['storage'], 'both' => ['all']];
+    }
+
+    public function test_an_archive_replaced_by_another_backup_of_the_installation_is_not_restored(): void
+    {
+        $member = $this->member();
+        $provider = $this->provider();
+        $older = $this->backUpFromThePage($member, $provider);
+        $recent = $this->backUpFromThePage($member, $provider);
+        $this->assertNotSame(hash_file('sha256', $this->archivePath($provider, $older)), hash_file('sha256', $this->archivePath($provider, $recent)));
+        File::copy($this->archivePath($provider, $older), $this->archivePath($provider, $recent));
+        $this->keep('current');
+
+        $this->assertRefused($this->restore($member, $recent), 'restore_checksum_mismatch');
+
+        $this->restore($member, $older)->assertSessionHas('success');
+        $this->assertCount(1, $this->restorer->imported);
+    }
+
+    public function test_an_archive_moved_with_its_provider_is_restored_and_another_one_in_its_place_is_not(): void
+    {
+        $member = $this->member();
+        $provider = $this->provider();
+        $identifier = $this->backUpFromThePage($member, $provider);
+        $elsewhere = ['root' => $this->sandbox.'/moved', 'base_path' => 'backups'];
+        File::moveDirectory($provider->configuration['root'], $elsewhere['root']);
+        $provider->update(['configuration' => $elsewhere]);
+
+        $this->restore($member, $identifier)->assertSessionHas('success');
+        $this->assertCount(1, $this->restorer->imported);
+
+        $this->dropArchive($provider->fresh(), $identifier, '-- another archive in its place');
+        $this->keep('current');
+        $this->restorer->imported = [];
+
+        $this->assertRefused($this->restore($member, $identifier), 'restore_checksum_mismatch');
+    }
+
+    public function test_a_file_that_is_not_an_archive_is_compared_before_it_is_opened(): void
+    {
+        $member = $this->member();
+        $provider = $this->provider();
+        $identifier = $this->backUpFromThePage($member, $provider);
+        File::put($this->archivePath($provider, $identifier), 'not an archive');
+        $this->keep('current');
+
+        $this->assertRefused($this->restore($member, $identifier), 'restore_checksum_mismatch');
+    }
+
+    public function test_nothing_is_restored_until_the_fingerprint_column_is_added(): void
+    {
+        $member = $this->member();
+        $this->withoutTheFingerprintColumn();
+        $identifier = $this->backUpFromThePage($member, $this->provider(), ['include_database' => 'on', 'include_storage' => 'on']);
+        $this->keep('current');
+
+        $this->assertRefused($this->restore($member, $identifier, 'all'), 'restore_no_recorded_checksum');
+    }
+
+    public function test_a_refused_restoration_is_logged_with_its_reason(): void
+    {
+        $member = $this->member();
+        $provider = $this->provider();
+        $identifier = $this->backUpFromThePage($member, $provider);
+        $this->dropArchive($provider, $identifier, '-- changed on the storage');
+
+        $this->restore($member, 'unknown-archive');
+        $this->restore($member, $identifier, 'all');
+
+        $refusal = fn (string $reason, string $archive) => ['level' => 'warning', 'reason' => $reason, 'identifier' => $archive, 'admin_id' => $member->id];
+        $this->assertSame([
+            $refusal('no_recorded_checksum', 'unknown-archive'),
+            $refusal('checksum_mismatch', $identifier),
+        ], $this->logged(self::REFUSAL));
+    }
+
     public function test_the_fingerprint_column_is_added_once(): void
     {
         $this->assertTrue(Schema::hasColumn('backup_logs', 'checksum'));
@@ -135,8 +254,29 @@ class BackupRestoreTest extends TestCase
         $this->assertNull(rescue(fn () => $migration->up(), fn (Throwable $exception) => $exception->getMessage(), false));
     }
 
+    public function test_every_message_of_a_refusal_exists_in_french_and_in_english(): void
+    {
+        foreach (['restore_no_recorded_checksum', 'restore_checksum_mismatch'] as $key) {
+            foreach (['fr', 'en'] as $locale) {
+                $this->assertTrue(trans()->hasForLocale('backup::lang.messages.'.$key, $locale), $locale.' '.$key);
+            }
+        }
+    }
+
     private function keep(string $content): void
     {
         File::put(storage_path('app/kept.txt'), $content);
+    }
+
+    // A refusal says why, and leaves the database and the files as they were.
+    private function assertRefused(TestResponse $response, string $message): void
+    {
+        $response->assertRedirect(route('admin.backups.index'));
+        $this->assertSame(__('backup::lang.messages.'.$message), session('error'));
+        $this->assertNull(session('success'));
+        $this->assertSame([], $this->restorer->imported);
+        $this->assertSame('current', File::get(storage_path('app/kept.txt')));
+        $this->assertFileDoesNotExist(storage_path('app/dropped.txt'));
+        $this->assertSame([], glob(storage_path('framework/backup/*')));
     }
 }

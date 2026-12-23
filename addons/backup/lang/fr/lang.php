@@ -47,6 +47,8 @@ return [
         'delete_success' => 'Sauvegarde supprimée avec succès.',
         'settings_saved' => 'Paramètres de sauvegarde enregistrés.',
         'no_selection' => 'Veuillez sélectionner au moins un élément à sauvegarder.',
+        'restore_no_recorded_checksum' => 'Cette installation n\'a pas enregistré l\'empreinte de cette archive, elle ne peut pas être restaurée depuis cette page. Pour l\'accepter, lancez la commande backup:trust avec son identifiant sur le serveur.',
+        'restore_checksum_mismatch' => 'Le contenu de cette archive ne correspond pas à son empreinte enregistrée, la restauration est annulée.',
     ],
     'types' => [
         'full' => 'Base & Storage',

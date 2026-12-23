@@ -47,6 +47,8 @@ return [
         'delete_success' => 'Backup deleted successfully.',
         'settings_saved' => 'Backup settings have been saved.',
         'no_selection' => 'Please select at least one element to backup.',
+        'restore_no_recorded_checksum' => 'This installation has not recorded the fingerprint of this archive, so it cannot be restored from this page. To accept it, run the backup:trust command with its identifier on the server.',
+        'restore_checksum_mismatch' => 'The content of this archive does not match its recorded fingerprint, the restoration is cancelled.',
     ],
     'types' => [
         'full' => 'Database & Storage',

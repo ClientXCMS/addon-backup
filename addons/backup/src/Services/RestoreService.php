@@ -3,8 +3,10 @@
 namespace App\Addons\Backup\Services;
 
 use App\Addons\Backup\Exceptions\BackupException;
+use App\Addons\Backup\Models\BackupLog;
 use App\Addons\Backup\Support\ZipHelper;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
@@ -68,17 +70,32 @@ class RestoreService
         File::ensureDirectoryExists(dirname($zipPath));
 
         try {
-            $destination = $this->backupService->findAndSetProviderForBackup($identifier);
-            if (! $destination) {
-                throw new BackupException("Backup destination not found for identifier: {$identifier}");
+            // The log of the run that created the archive names its provider and holds its fingerprint.
+            $log = BackupLog::recordsChecksums() ? BackupLog::where('identifier', $identifier)->whereNotNull('checksum')->latest('id')->first() : null;
+            if ($log === null) {
+                $this->refuse('no_recorded_checksum', $identifier);
             }
-            $destination->downloadBackup($identifier, $zipPath);
+            $this->backupService->forProvider($log->provider)->getDestination()->downloadBackup($identifier, $zipPath);
+            if (! hash_equals($log->checksum, hash_file('sha256', $zipPath))) {
+                $this->refuse('checksum_mismatch', $identifier);
+            }
             ZipHelper::extractZip($zipPath, $workingDir);
             $callback($workingDir);
         } finally {
             File::delete($zipPath);
             File::deleteDirectory($workingDir);
         }
+    }
+
+    private function refuse(string $reason, string $identifier): never
+    {
+        Log::warning('Backup restore refused', [
+            'reason' => $reason,
+            'identifier' => $identifier,
+            'admin_id' => auth('admin')->id(),
+        ]);
+
+        throw new BackupException(__('backup::lang.messages.restore_'.$reason));
     }
 
     protected function importDatabase(string $filePath): void
