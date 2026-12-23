@@ -2,14 +2,17 @@
 
 namespace App\Addons\Backup\Models;
 
+use App\Addons\Backup\DTO\BackupResult;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class BackupLog extends Model
 {
     protected $fillable = [
         'provider_id',
         'identifier',
+        'checksum',
         'status',
         'type',
         'size',
@@ -27,6 +30,22 @@ class BackupLog extends Model
     public function provider(): BelongsTo
     {
         return $this->belongsTo(BackupProvider::class, 'provider_id');
+    }
+
+    // The column comes with a migration, which an update of the addon from the extensions page does not run.
+    public static function recordsChecksums(): bool
+    {
+        return Schema::hasColumn('backup_logs', 'checksum');
+    }
+
+    public function complete(BackupResult $result): void
+    {
+        $this->update([
+            'status' => 'success',
+            'identifier' => $result->identifier,
+            'type' => $result->type,
+            'completed_at' => now(),
+        ] + (self::recordsChecksums() ? ['checksum' => $result->checksum] : []));
     }
 
     public function isSuccess(): bool

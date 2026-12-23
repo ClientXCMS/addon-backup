@@ -4,6 +4,7 @@ namespace App\Addons\Backup\Destinations;
 
 use App\Addons\Backup\Contracts\BackupDestination;
 use App\Addons\Backup\DTO\BackupDescriptor;
+use App\Addons\Backup\DTO\StoredBackup;
 use App\Addons\Backup\Exceptions\BackupException;
 use App\Addons\Backup\Support\ZipHelper;
 use Carbon\Carbon;
@@ -20,7 +21,7 @@ abstract class AbstractDiskBackupDestination implements BackupDestination
         protected string $basePath = 'backups'
     ) {}
 
-    public function store(string $pathToBackupDirectory): string
+    public function store(string $pathToBackupDirectory): StoredBackup
     {
         $metadataPath = $pathToBackupDirectory . '/backup.json';
         if (! File::exists($metadataPath)) {
@@ -36,6 +37,7 @@ abstract class AbstractDiskBackupDestination implements BackupDestination
 
         $archivePath = $pathToBackupDirectory . '.zip';
         ZipHelper::zipDirectory($pathToBackupDirectory, $archivePath);
+        $checksum = hash_file('sha256', $archivePath);
 
         $filesystem = $this->filesystem();
         $stream = fopen($archivePath, 'r');
@@ -47,7 +49,7 @@ abstract class AbstractDiskBackupDestination implements BackupDestination
 
         File::delete($archivePath);
 
-        return $identifier;
+        return new StoredBackup($identifier, $checksum);
     }
 
     public function listBackups(): array

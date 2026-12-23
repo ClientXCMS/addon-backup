@@ -154,7 +154,7 @@ class BackupService
         File::put($workingDirectory . '/backup.json', json_encode($metadata, JSON_PRETTY_PRINT));
 
         try {
-            $this->destination->store($workingDirectory);
+            $stored = $this->destination->store($workingDirectory);
         } finally {
             File::deleteDirectory($workingDirectory);
         }
@@ -164,7 +164,7 @@ class BackupService
             Setting::updateSettings(['backup_last_run' => now()->toDateTimeString()]);
         }
 
-        return new BackupResult($identifier, $type, $includeDatabase, $includeStorage, Carbon::parse($metadata['created_at']), $metadata);
+        return new BackupResult($identifier, $type, $includeDatabase, $includeStorage, Carbon::parse($metadata['created_at']), $metadata, $stored->checksum);
     }
 
     protected function applyRetention(?int $retentionDays = null): void

@@ -107,12 +107,7 @@ class BackupController extends Controller
         try {
             $this->backupService->forProvider($provider);
             $result = $this->backupService->runBackup($includeDatabase, $includeStorage, $provider->retention_days, true);
-            $log->update([
-                'status' => 'success',
-                'identifier' => $result->identifier,
-                'type' => $result->type,
-                'completed_at' => now(),
-            ]);
+            $log->complete($result);
 
             return back()->with('success', __('backup::lang.messages.run_success', ['id' => $result->identifier]));
         } catch (BackupException | \Exception $exception) {
