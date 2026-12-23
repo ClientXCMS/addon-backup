@@ -2,7 +2,7 @@
     "name": "Backup",
     "description": "This is a new extension.",
     "uuid": "backup",
-    "version": "1.0",
+    "version": "1.1.0",
     "author": {
         "name": "CLIENTXCMS",
         "email": "contact@clientxcms.com"
