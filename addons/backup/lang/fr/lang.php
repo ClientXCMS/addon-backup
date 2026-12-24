@@ -34,6 +34,7 @@ return [
         'restore_db' => 'Restaurer la base',
         'restore_storage' => 'Restaurer le storage',
         'restore_all' => 'Tout restaurer',
+        'drop_newer_tables' => 'Supprimer aussi les tables créées après cette sauvegarde, avec leurs données',
         'delete' => 'Supprimer',
         'empty' => 'Aucune sauvegarde disponible pour le moment.',
     ],
@@ -51,6 +52,8 @@ return [
         'restore_checksum_mismatch' => 'Le contenu de cette archive ne correspond pas à son empreinte enregistrée, la restauration est annulée.',
         'restore_import_cancelled' => 'L\'import de la base a échoué et a été annulé : la base est restée telle qu\'elle était. La cause est écrite dans le journal de l\'application.',
         'restore_import_interrupted' => 'L\'import de la base s\'est arrêté avant la fin : la base n\'est restaurée qu\'en partie. La cause est écrite dans le journal de l\'application : corrigez-la, puis relancez la restauration.',
+        'restore_tables_left' => 'Ces tables, créées après la sauvegarde, sont restées en place : :tables. La commande php artisan migrate s\'arrête sur celles qu\'elle doit créer à nouveau : supprimez-les d\'abord.',
+        'restore_tables_unknown' => 'Cette archive ne dit pas si elle contient toutes les tables de la base : aucune table créée après elle n\'a été supprimée.',
     ],
     'trust' => [
         'not_migrated' => 'Le journal des sauvegardes n\'a pas encore la colonne des empreintes : lancez d\'abord les migrations (php artisan migrate).',

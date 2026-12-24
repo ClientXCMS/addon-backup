@@ -34,6 +34,7 @@ return [
         'restore_db' => 'Restore DB',
         'restore_storage' => 'Restore storage',
         'restore_all' => 'Restore all',
+        'drop_newer_tables' => 'Also drop the tables created after this backup, with their data',
         'delete' => 'Delete',
         'empty' => 'No backups have been created yet.',
     ],
@@ -51,6 +52,8 @@ return [
         'restore_checksum_mismatch' => 'The content of this archive does not match its recorded fingerprint, the restoration is cancelled.',
         'restore_import_cancelled' => 'The import of the database failed and was cancelled: the database is as it was. The cause is written in the application log.',
         'restore_import_interrupted' => 'The import of the database stopped before its end: the database is only partly restored. The cause is written in the application log: fix it, then run the restoration again.',
+        'restore_tables_left' => 'These tables, created after the backup, were left in place: :tables. The php artisan migrate command stops on those it has to create again: drop them first.',
+        'restore_tables_unknown' => 'This archive does not say whether it holds every table of the database: no table created after it was dropped.',
     ],
     'trust' => [
         'not_migrated' => 'The backup log does not have the fingerprint column yet: run the migrations first (php artisan migrate).',

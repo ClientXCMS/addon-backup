@@ -143,13 +143,14 @@ class BackupController extends Controller
         }
     }
 
-    public function restoreDatabase(string $identifier): RedirectResponse
+    public function restoreDatabase(Request $request, string $identifier): RedirectResponse
     {
         $this->authorizeAction();
 
         try {
-            $this->restoreService->restoreDatabaseFromBackup($identifier);
-            return back()->with('success', __('backup::lang.messages.restore_db_success'));
+            $dropNewerTables = $request->boolean('drop_newer_tables');
+            $newer = $this->restoreService->restoreDatabaseFromBackup($identifier, $dropNewerTables);
+            return back()->with('success', __('backup::lang.messages.restore_db_success'))->with($this->newerTablesNotice($newer, $dropNewerTables));
         } catch (BackupException $exception) {
             Log::error('Database restore failed', ['exception' => $exception]);
             return back()->with('error', $exception->getMessage());
@@ -169,13 +170,14 @@ class BackupController extends Controller
         }
     }
 
-    public function restoreAll(string $identifier): RedirectResponse
+    public function restoreAll(Request $request, string $identifier): RedirectResponse
     {
         $this->authorizeAction();
 
         try {
-            $this->restoreService->restoreAllFromBackup($identifier);
-            return back()->with('success', __('backup::lang.messages.restore_all_success'));
+            $dropNewerTables = $request->boolean('drop_newer_tables');
+            $newer = $this->restoreService->restoreAllFromBackup($identifier, $dropNewerTables);
+            return back()->with('success', __('backup::lang.messages.restore_all_success'))->with($this->newerTablesNotice($newer, $dropNewerTables));
         } catch (BackupException $exception) {
             Log::error('Backup restore failed', ['exception' => $exception]);
             return back()->with('error', $exception->getMessage());
@@ -200,6 +202,19 @@ class BackupController extends Controller
             Log::error('Backup deletion failed', ['exception' => $exception]);
             return back()->with('error', $exception->getMessage());
         }
+    }
+
+    /**
+     * @param  ?list<string>  $newer
+     * @return array<string, string>
+     */
+    private function newerTablesNotice(?array $newer, bool $dropNewerTables): array
+    {
+        return match (true) {
+            $newer === null && $dropNewerTables => ['warning' => __('backup::lang.messages.restore_tables_unknown')],
+            $newer !== null && $newer !== [] => ['warning' => __('backup::lang.messages.restore_tables_left', ['tables' => e(implode(', ', $newer))])],
+            default => [],
+        };
     }
 
     protected function authorizeAction(): void

@@ -82,7 +82,7 @@
                                         {{ __('backup::lang.index.download') }}
                                     </a>
 
-                                    <div class="hs-dropdown relative inline-flex">
+                                    <div class="hs-dropdown relative inline-flex [--auto-close:inside]">
                                         <button type="button" class="hs-dropdown-toggle py-1 px-2 inline-flex justify-center items-center gap-2 rounded-lg border font-medium bg-white text-gray-700 shadow-sm align-middle hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white focus:ring-blue-600 transition-all text-sm dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-gray-700 dark:text-gray-400 dark:hover:text-white dark:focus:ring-offset-gray-800">
                                             <i class="bi bi-arrow-counterclockwise"></i>
                                             {{ __('backup::lang.index.restore') }}
@@ -97,6 +97,10 @@
                                                     <i class="bi bi-database"></i>
                                                     {{ __('backup::lang.index.restore_db') }}
                                                 </button>
+                                                <label class="flex items-start gap-x-2 max-w-xs py-2 px-3 text-sm text-gray-800 dark:text-gray-400">
+                                                    <input type="checkbox" name="drop_newer_tables" value="1" class="mt-0.5 rounded">
+                                                    {{ __('backup::lang.index.drop_newer_tables') }}
+                                                </label>
                                             </form>
                                             <form method="POST" action="{{ route('admin.backups.restore.storage', $backup->identifier) }}" class="confirmation-popup" data-confirm-button-text="{{ __('backup::lang.index.restore') }}" data-text="{{ __('backup::lang.confirm_restore') }}" data-confirm-button-color="#4F46E5">
                                                 @csrf
@@ -111,6 +115,10 @@
                                                     <i class="bi bi-arrow-repeat"></i>
                                                     {{ __('backup::lang.index.restore_all') }}
                                                 </button>
+                                                <label class="flex items-start gap-x-2 max-w-xs py-2 px-3 text-sm text-gray-800 dark:text-gray-400">
+                                                    <input type="checkbox" name="drop_newer_tables" value="1" class="mt-0.5 rounded">
+                                                    {{ __('backup::lang.index.drop_newer_tables') }}
+                                                </label>
                                             </form>
                                         </div>
                                     </div>

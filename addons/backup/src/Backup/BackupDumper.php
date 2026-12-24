@@ -15,12 +15,16 @@ class BackupDumper
     const UTF8 = 'utf8';
     const UTF8MB4 = 'utf8mb4';
 
+    // Last line of a dump that went to its end: every table of the database is in it, except those it names.
+    const COMPLETE = '-- Complete dump, tables left out: ';
+
     public $user;
     public $pass;
     public $dsn;
     public $fileName = 'php://stdout';
 
     private $tables = [];
+    private $leftOut = [];
     private $views = [];
     private $triggers = [];
     private $dbHandler = null;
@@ -110,6 +114,7 @@ class BackupDumper
 
         $this->compressManager->write($this->typeAdapter->restore_parameters());
         $this->compressManager->write($this->getDumpFileFooter());
+        $this->compressManager->write(self::COMPLETE . json_encode($this->leftOut) . PHP_EOL);
         $this->compressManager->close();
     }
 
@@ -140,6 +145,8 @@ class BackupDumper
         foreach ($this->dbHandler->query($sql) as $row) {
             if (!in_array($row['tbl_name'], $this->dumpSettings['exclude-tables'])) {
                 $this->tables[] = $row['tbl_name'];
+            } else {
+                $this->leftOut[] = $row['tbl_name'];
             }
         }
     }

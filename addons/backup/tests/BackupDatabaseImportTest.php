@@ -76,7 +76,7 @@ class BackupDatabaseImportTest extends TestCase
         $this->assertSame($columns, Schema::getColumnListing('backup_providers'));
         $this->assertSame(0, DB::table('migrations')->where('migration', 'made_after_the_backup')->count());
         $this->assertSame([7], BackupProvider::pluck('retention_days')->all());
-        // A table the dump does not know is left as it is.
+        // A table the dump does not know is left as it is, unless its removal is asked for.
         $this->assertTrue(Schema::hasTable('made_after_the_backup'));
     }
 

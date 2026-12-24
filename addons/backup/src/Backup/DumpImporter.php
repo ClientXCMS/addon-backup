@@ -21,14 +21,30 @@ class DumpImporter
 
     public function __construct(private Connection $connection) {}
 
-    public function import(string $path): void
+    /**
+     * The tables created after a complete dump, dropped on demand only. Null when the dump does not say it is complete.
+     *
+     * @return ?list<string>
+     */
+    public function import(string $path, bool $dropNewerTables = false): ?array
     {
         $rowsOnly = $this->holdsRowsOnly($path);
         $pdo = $this->connection->getPdo();
         $session = $pdo->query('SELECT @@SESSION.'.implode(', @@SESSION.', self::SESSION))->fetch(PDO::FETCH_NUM);
 
         try {
-            $rowsOnly ? $this->connection->transaction(fn () => $this->replaceRows($path)) : $this->replay($path);
+            if ($rowsOnly) {
+                $this->connection->transaction(fn () => $this->replaceRows($path));
+
+                return null;
+            }
+            $newer = $this->newerTables($path, $this->replay($path));
+            if ($dropNewerTables && $newer) {
+                $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+                $pdo->exec('DROP TABLE '.implode(', ', array_map(fn (string $table) => '`'.str_replace('`', '``', $table).'`', $newer)));
+            }
+
+            return $newer;
         } catch (Throwable $exception) {
             throw new BackupException(__('backup::lang.messages.'.($rowsOnly ? 'restore_import_cancelled' : 'restore_import_interrupted')), 0, $exception);
         } finally {
@@ -72,16 +88,55 @@ class DumpImporter
         }
     }
 
-    private function replay(string $path): void
+    /** @return list<string> the tables the dump created */
+    private function replay(string $path): array
     {
         $pdo = $this->connection->getPdo();
+        $created = [];
         try {
             foreach ($this->statements($path) as $statement) {
                 $pdo->exec($statement);
+                if (preg_match('~^CREATE TABLE ('.self::TABLE.')~', $statement, $table)) {
+                    $created[] = str_replace('``', '`', substr($table[1], 1, -1));
+                }
             }
         } finally {
             $pdo->exec('UNLOCK TABLES');
         }
+
+        return $created;
+    }
+
+    /**
+     * @param  list<string>  $created
+     * @return ?list<string>
+     */
+    private function newerTables(string $path, array $created): ?array
+    {
+        $leftOut = $this->tablesLeftOut($path);
+        if ($leftOut === null || $created === []) {
+            return null;
+        }
+
+        $known = array_map(strtolower(...), [...$created, ...$leftOut]);
+        $tables = $this->connection->getPdo()
+            ->query("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME")
+            ->fetchAll(PDO::FETCH_COLUMN);
+
+        return array_values(array_filter($tables, fn (string $table) => ! in_array(strtolower($table), $known, true)));
+    }
+
+    /** @return ?list<string> what the last line of a complete dump names */
+    private function tablesLeftOut(string $path): ?array
+    {
+        $end = rtrim((string) file_get_contents($path, offset: max(0, filesize($path) - 65536)));
+        $line = substr($end, (int) strrpos("\n".$end, "\n"));
+        if (! str_starts_with($line, BackupDumper::COMPLETE)) {
+            return null;
+        }
+        $tables = json_decode(substr($line, strlen(BackupDumper::COMPLETE)), true);
+
+        return is_array($tables) ? array_values(array_filter($tables, is_string(...))) : null;
     }
 
     /**

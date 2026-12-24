@@ -19,14 +19,17 @@ class RestoreService
     public function __construct(
         protected BackupService $backupService
     ) {}
-    public function restoreDatabaseFromBackup(string $identifier): void
+
+    /** @return ?list<string> the tables created after the backup and left in place, null when the archive does not tell them */
+    public function restoreDatabaseFromBackup(string $identifier, bool $dropNewerTables = false): ?array
     {
-        $this->withExtractedBackup($identifier, function (string $path) {
+        return $this->withExtractedBackup($identifier, function (string $path) use ($dropNewerTables) {
             $sqlFile = $path . '/database.sql';
             if (! File::exists($sqlFile)) {
                 throw BackupException::missingArtifact('database.sql');
             }
-            $this->importDatabase($sqlFile);
+
+            return $this->importDatabase($sqlFile, $dropNewerTables);
         });
     }
 
@@ -48,11 +51,13 @@ class RestoreService
         });
     }
 
-    public function restoreAllFromBackup(string $identifier): void
+    /** @return ?list<string> as restoreDatabaseFromBackup() */
+    public function restoreAllFromBackup(string $identifier, bool $dropNewerTables = false): ?array
     {
-        $this->withExtractedBackup($identifier, function (string $path) {
+        return $this->withExtractedBackup($identifier, function (string $path) use ($dropNewerTables) {
+            $newer = [];
             if (File::exists($path . '/database.sql')) {
-                $this->importDatabase($path . '/database.sql');
+                $newer = $this->importDatabase($path . '/database.sql', $dropNewerTables);
             }
             if (File::exists($path . '/storage.zip')) {
                 $temp = $path . '/storage_extract';
@@ -62,10 +67,12 @@ class RestoreService
                 File::ensureDirectoryExists($target);
                 File::copyDirectory($temp, $target);
             }
+
+            return $newer;
         });
     }
 
-    protected function withExtractedBackup(string $identifier, callable $callback): void
+    protected function withExtractedBackup(string $identifier, callable $callback): mixed
     {
         $workingDir = storage_path('framework/backup/restore-' . Str::uuid());
         $zipPath = $workingDir . '.zip';
@@ -83,7 +90,8 @@ class RestoreService
                 $this->refuse('checksum_mismatch', $identifier);
             }
             ZipHelper::extractZip($zipPath, $workingDir);
-            $callback($workingDir);
+
+            return $callback($workingDir);
         } finally {
             File::delete($zipPath);
             File::deleteDirectory($workingDir);
@@ -101,15 +109,16 @@ class RestoreService
         throw new BackupException(__('backup::lang.messages.restore_'.$reason));
     }
 
-    protected function importDatabase(string $filePath): void
+    /** @return ?list<string> */
+    protected function importDatabase(string $filePath, bool $dropNewerTables = false): ?array
     {
         $connectionName = config('database.default');
         $connection = config("database.connections.$connectionName");
         $driver = $connection['driver'] ?? $connectionName;
 
         try {
-            match ($driver) {
-                'mysql', 'mariadb' => (new DumpImporter(DB::connection()))->import($filePath),
+            $newer = match ($driver) {
+                'mysql', 'mariadb' => (new DumpImporter(DB::connection()))->import($filePath, $dropNewerTables),
                 'pgsql' => $this->importPostgres($connection, $filePath),
                 'sqlite' => $this->importSqlite($connection, $filePath),
                 default => throw BackupException::unsupportedDriver($driver),
@@ -118,6 +127,13 @@ class RestoreService
             // What the application remembers of the database (settings, catalogue) is older than what the import wrote.
             Cache::flush();
         }
+        if ($dropNewerTables && $newer) {
+            Log::notice('Tables created after the backup dropped', ['tables' => $newer, 'admin_id' => auth('admin')->id()]);
+
+            return [];
+        }
+
+        return $newer;
     }
 
     protected function importPostgres(array $connection, string $filePath): void

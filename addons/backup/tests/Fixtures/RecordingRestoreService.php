@@ -9,8 +9,14 @@ class RecordingRestoreService extends RestoreService
     /** @var list<string> */
     public array $imported = [];
 
-    protected function importDatabase(string $filePath): void
+    /** @var list<bool> */
+    public array $dropNewerTables = [];
+
+    protected function importDatabase(string $filePath, bool $dropNewerTables = false): ?array
     {
         $this->imported[] = File::get($filePath);
+        $this->dropNewerTables[] = $dropNewerTables;
+
+        return [];
     }
 }
