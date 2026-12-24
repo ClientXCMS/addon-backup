@@ -4,6 +4,28 @@ Toutes les modifications notables de l'extension Sauvegarde sont consignées ici
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [1.2.0] - 2026-12-24
+
+### Ajouté
+
+- Restaurer la base, ou tout restaurer, propose une case « Supprimer aussi les tables créées après cette sauvegarde, avec leurs données ». Cochée, elle remet la base dans l'état où `php artisan migrate` aboutit après la restauration d'une archive antérieure à une mise à jour. Elle est décochée par défaut : ces tables restent alors en place, et un message les nomme.
+- L'export de la base se termine par une ligne qui le déclare complet et nomme les tables qu'il laisse de côté. Une archive sans cette ligne (export partiel, export venu d'un autre outil, archive créée jusqu'à 1.1.2) ne supprime aucune autre table, case cochée ou non.
+
+### Modifié
+
+- L'export lit toutes les tables dans une seule transaction, telles qu'elles sont à l'instant où il commence : ce qui est écrit pendant la sauvegarde n'est pas dans l'archive.
+- La fiche d'un fournisseur ne remplit plus les champs d'identification (nom d'utilisateur, mot de passe, clés, secrets, jeton). Un champ laissé vide garde la valeur enregistrée, un champ rempli la remplace.
+- Changer le pilote, l'hôte, le port ou l'endpoint d'un fournisseur demande de saisir à nouveau ses identifiants.
+- La configuration d'un fournisseur n'accepte que les champs de son pilote, et chacun est contrôlé : port entre 1 et 65535, endpoint en `http` ou `https`.
+- La fiche `backup.json` d'une archive décrit la sauvegarde : identifiant, type, date, adresse du site, sections incluses, connexion et nom du fichier.
+
+### Après la mise à jour
+
+- Aucune migration.
+- Lancez une nouvelle sauvegarde : elle seule porte la ligne qui permet de reconnaître les tables créées après elle.
+- Conservez la clé de l'application (`APP_KEY`) à part, en lieu sûr : une archive ne la contient pas, et une base restaurée sur un autre serveur en a besoin pour relire ses données chiffrées.
+- Une base partagée avec une autre application : la case supprime aussi les tables que cette application a créées depuis la sauvegarde. Laissez-la décochée dans ce cas.
+
 ## [1.1.2] - 2026-12-24
 
 ### Modifié
