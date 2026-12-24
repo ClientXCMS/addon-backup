@@ -30,6 +30,11 @@ class BackupServiceProvider extends BaseAddonServiceProvider
         $schedule->command('backup:run')->hourly()->name('backup:run')->sendOutputTo(storage_path('logs/backup_run.log'))->evenInMaintenanceMode();
     }
 
+    protected function adminPermission(): string
+    {
+        return 'admin.manage_backups';
+    }
+
     public function boot()
     {
         $this->loadRoutes();

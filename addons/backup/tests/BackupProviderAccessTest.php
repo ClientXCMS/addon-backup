@@ -1,6 +1,7 @@
 <?php
 
 use App\Addons\Backup\Models\BackupProvider;
+use App\Http\Middleware\RequirePermission;
 use App\Models\Admin\Admin;
 use Database\Seeders\AdminSeeder;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -105,6 +106,8 @@ class BackupProviderAccessTest extends TestCase
 
     public function test_each_refused_action_is_logged_with_the_member_and_the_provider(): void
     {
+        // A core that knows adminPermission() refuses before the controller: here the controller answers alone, as on an earlier core.
+        $this->withoutMiddleware(RequirePermission::class);
         $provider = $this->provider('Offsite', ['password' => self::CREDENTIAL]);
         $member = $this->member(['admin.show_customers']);
         $this->be($member, 'admin');

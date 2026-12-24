@@ -4,6 +4,17 @@ Toutes les modifications notables de l'extension Sauvegarde sont consignées ici
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [1.1.2] - 2026-12-24
+
+### Modifié
+
+- L'extension déclare la permission de ses pages d'administration (`admin.manage_backups`). Avec ClientXCMS 2.18 ou plus récent, le cœur la demande avant d'ouvrir chacune d'elles. Une version plus ancienne ignore cette déclaration, et les pages demandent la permission comme avant.
+- Avec ClientXCMS 2.18 ou plus récent, une page des fournisseurs refusée l'est avant d'atteindre l'extension : la ligne `Backup provider action refused` n'est plus écrite dans le journal de l'application.
+
+### Après la mise à jour
+
+- Rien à faire.
+
 ## [1.1.1] - 2026-12-24
 
 ### Corrigé
