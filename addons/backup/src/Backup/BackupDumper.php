@@ -102,15 +102,25 @@ class BackupDumper
         $this->compressManager->write($this->getDumpFileHeader());
         $this->compressManager->write($this->typeAdapter->backup_parameters());
 
-        $this->getDatabaseStructureTables();
-        $this->getDatabaseStructureViews();
-        if ($this->dumpSettings['skip-triggers']) {
-            $this->getDatabaseStructureTriggers();
+        if ($this->dumpSettings['single-transaction']) {
+            $this->dbHandler->exec("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+            $this->dbHandler->exec("START TRANSACTION WITH CONSISTENT SNAPSHOT");
         }
+        try {
+            $this->getDatabaseStructureTables();
+            $this->getDatabaseStructureViews();
+            if ($this->dumpSettings['skip-triggers']) {
+                $this->getDatabaseStructureTriggers();
+            }
 
-        $this->exportTables();
-        $this->exportTriggers();
-        $this->exportViews();
+            $this->exportTables();
+            $this->exportTriggers();
+            $this->exportViews();
+        } finally {
+            if ($this->dumpSettings['single-transaction']) {
+                $this->dbHandler->exec("COMMIT");
+            }
+        }
 
         $this->compressManager->write($this->typeAdapter->restore_parameters());
         $this->compressManager->write($this->getDumpFileFooter());
@@ -252,11 +262,6 @@ class BackupDumper
             $this->compressManager->write("--" . PHP_EOL . "-- Dumping data for table `$tableName`" . PHP_EOL . "--" . PHP_EOL . PHP_EOL);
         }
 
-        if ($this->dumpSettings['single-transaction']) {
-            $this->dbHandler->exec("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ");
-            $this->dbHandler->exec("START TRANSACTION WITH CONSISTENT SNAPSHOT");
-        }
-
         if ($this->dumpSettings['add-locks']) {
             $this->compressManager->write("LOCK TABLES `$tableName` WRITE;" . PHP_EOL);
         }
@@ -298,9 +303,6 @@ class BackupDumper
         }
         if ($this->dumpSettings['add-locks']) {
             $this->compressManager->write("UNLOCK TABLES;" . PHP_EOL);
-        }
-        if ($this->dumpSettings['single-transaction']) {
-            $this->dbHandler->exec("COMMIT");
         }
         $this->compressManager->write(PHP_EOL);
     }
