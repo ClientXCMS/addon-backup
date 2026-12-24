@@ -142,7 +142,6 @@ class BackupService
             'uuid' => $identifier,
             'type' => $type,
             'created_at' => now()->toIso8601String(),
-            'app_key' => config('app.key'),
             'app_url' => config('app.url'),
             'includes_database' => $includeDatabase,
             'includes_storage' => $includeStorage,
