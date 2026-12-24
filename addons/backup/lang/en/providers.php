@@ -44,6 +44,8 @@ return [
         'refresh_token' => 'Refresh Token',
         'folder' => 'Folder ID',
     ],
+    'credential_saved' => 'A value is saved: leave this field empty to keep it.',
+    'credential_needed' => 'The destination has changed: fill in the ":field" field again.',
     'logs' => 'Backup Logs',
     'log' => [
         'date' => 'Date',

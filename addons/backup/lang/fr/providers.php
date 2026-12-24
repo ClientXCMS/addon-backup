@@ -44,6 +44,8 @@ return [
         'refresh_token' => 'Jeton de rafraîchissement',
         'folder' => 'ID du dossier',
     ],
+    'credential_saved' => 'Une valeur est enregistrée : laissez ce champ vide pour la garder.',
+    'credential_needed' => 'La destination a changé : saisissez à nouveau le champ « :field ».',
     'logs' => 'Historique des sauvegardes',
     'log' => [
         'date' => 'Date',

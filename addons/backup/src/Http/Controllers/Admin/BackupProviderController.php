@@ -3,10 +3,14 @@
 namespace App\Addons\Backup\Http\Controllers\Admin;
 
 use App\Addons\Backup\Models\BackupProvider;
+use App\Addons\Backup\Support\ProviderConfiguration;
 use App\Http\Controllers\Admin\AbstractCrudController;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BackupProviderController extends AbstractCrudController
@@ -60,18 +64,7 @@ class BackupProviderController extends AbstractCrudController
     {
         $this->checkPermission('create');
 
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'driver' => 'required|string|in:local,ftp,sftp,s3,google',
-            'configuration' => 'required|array',
-            'enabled' => 'nullable',
-            'frequency_hours' => 'required|integer|min:1',
-            'retention_days' => 'required|integer|min:0',
-        ]);
-
-        $validated['enabled'] = $request->has('enabled');
-        
-        $provider = BackupProvider::create($validated);
+        $provider = BackupProvider::create($this->validated($request));
         return $this->storeRedirect($provider);
     }
 
@@ -98,18 +91,7 @@ class BackupProviderController extends AbstractCrudController
     {
         $this->checkPermission('update', $provider);
 
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'driver' => 'required|string|in:local,ftp,sftp,s3,google',
-            'configuration' => 'required|array',
-            'enabled' => 'nullable',
-            'frequency_hours' => 'required|integer|min:1',
-            'retention_days' => 'required|integer|min:0',
-        ]);
-
-        $validated['enabled'] = $request->has('enabled');
-
-        $provider->update($validated);
+        $provider->update($this->validated($request, $provider));
         return $this->updateRedirect($provider);
     }
     
@@ -134,6 +116,31 @@ class BackupProviderController extends AbstractCrudController
 
             throw $exception;
         }
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?BackupProvider $provider = null): array
+    {
+        $driver = $request->validate(['driver' => ['required', 'string', Rule::in(array_keys(ProviderConfiguration::FIELDS))]])['driver'];
+
+        // The input of a rejected form goes to the session.
+        $handler = app(ExceptionHandler::class);
+        if ($handler instanceof Handler) {
+            $handler->dontFlash(array_map(fn (string $field) => 'configuration.'.$field, ProviderConfiguration::credentials($driver)));
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'enabled' => 'nullable',
+            'frequency_hours' => 'required|integer|min:1',
+            'retention_days' => 'required|integer|min:0',
+        ] + ProviderConfiguration::rules($driver), [], ProviderConfiguration::attributes($driver));
+
+        return [
+            'driver' => $driver,
+            'enabled' => $request->has('enabled'),
+            'configuration' => ProviderConfiguration::complete($driver, $validated['configuration'], $provider?->driver, $provider?->configuration ?? []),
+        ] + $validated;
     }
 
     private function getDrivers()

@@ -154,8 +154,8 @@ class BackupProviderAccessTest extends TestCase
     {
         return [
             'name' => $name,
-            'driver' => 'local',
-            'configuration' => ['root' => $this->sandbox.'/'.$folder, 'base_path' => 'backups', 'password' => self::CREDENTIAL],
+            'driver' => 'ftp',
+            'configuration' => ['host' => 'ftp.example.com', 'root' => $this->sandbox.'/'.$folder, 'base_path' => 'backups', 'password' => self::CREDENTIAL],
             'enabled' => 'on',
             'frequency_hours' => 24,
             'retention_days' => 7,
