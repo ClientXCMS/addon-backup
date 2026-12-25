@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Ajouté
 
+- Les sauvegardes vont vers Google Drive : elles s'y envoient, s'y listent, s'en téléchargent et s'en restaurent, et la durée de conservation s'y applique. Les archives vont dans le dossier choisi, ou dans un dossier `backups` à la racine du Drive.
+- Activer un fournisseur Google Drive vérifie ses identifiants et son dossier à l'enregistrement. S'il ne peut pas garder de sauvegarde, un message dit pourquoi.
 - Restaurer la base, ou tout restaurer, propose une case « Supprimer aussi les tables créées après cette sauvegarde, avec leurs données ». Cochée, elle remet la base dans l'état où `php artisan migrate` aboutit après la restauration d'une archive antérieure à une mise à jour. Elle est décochée par défaut : ces tables restent alors en place, et un message les nomme.
 - L'export de la base se termine par une ligne qui le déclare complet et nomme les tables qu'il laisse de côté. Une archive sans cette ligne (export partiel, export venu d'un autre outil, archive créée jusqu'à 1.1.2) ne supprime aucune autre table, case cochée ou non.
 
@@ -26,6 +28,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Après la mise à jour
 
 - Aucune migration.
+- Un fournisseur Google Drive déjà enregistré : ouvrez sa fiche et enregistrez-la, elle est vérifiée. `CONFIG.md` dit quels accès donner au jeton.
 - Lancez une nouvelle sauvegarde : elle seule porte la ligne qui permet de reconnaître les tables créées après elle.
 - Conservez la clé de l'application (`APP_KEY`) à part, en lieu sûr : une archive ne la contient pas, et une base restaurée sur un autre serveur en a besoin pour relire ses données chiffrées.
 - Une base partagée avec une autre application : la case supprime aussi les tables que cette application a créées depuis la sauvegarde. Laissez-la décochée dans ce cas.

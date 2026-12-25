@@ -65,10 +65,6 @@ class BackupService
             }
         }
 
-        if ($driver === 'google' && ! class_exists('Masbug\Flysystem\GoogleDriveAdapter')) {
-            throw new BackupException("The Google Drive driver requires 'masbug/flysystem-google-drive-ext' and 'google/apiclient'. Run: composer require masbug/flysystem-google-drive-ext google/apiclient");
-        }
-
         return match ($driver) {
             'ftp', 'sftp' => new FtpBackupDestination($disk, $basePath),
             'google' => new GoogleDriveBackupDestination($disk, $basePath),

@@ -93,14 +93,8 @@
                 @include('backup_admin::providers.credential', ['field' => 'refresh_token'])
             </div>
             <div>
-                @include('admin/shared/input', ['name' => 'configuration[folder]', 'label' => __($translatePrefix . '.config.folder'), 'value' => old('configuration.folder', $item->configuration['folder'] ?? ''), 'help' => 'Optional Google Drive Folder ID'])
+                @include('admin/shared/input', ['name' => 'configuration[folder]', 'label' => __($translatePrefix . '.config.folder'), 'value' => old('configuration.folder', $item->configuration['folder'] ?? ''), 'help' => __('backup::providers.google.folder_help')])
             </div>
-        </div>
-        <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg dark:bg-blue-900/20 dark:border-blue-800">
-            <p class="text-sm text-blue-800 dark:text-blue-200">
-                <i class="bi bi-info-circle-fill mr-1"></i>
-                Google Drive support requires <code>masbug/flysystem-google-drive-ext</code> and <code>google/apiclient</code> dependencies.
-            </p>
         </div>
     </div>
 

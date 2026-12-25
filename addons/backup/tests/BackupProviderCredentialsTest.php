@@ -60,6 +60,7 @@ class BackupProviderCredentialsTest extends TestCase
     {
         $provider = $this->saved($driver, $configuration);
         $replaced = array_pop($credentials);
+        $this->drive->credentials['refresh_token'] = 'typed-again';
 
         $this->change($provider, [$replaced => 'typed-again'] + array_fill_keys($credentials, '') + $configuration)->assertSessionHasNoErrors();
 
@@ -177,6 +178,7 @@ class BackupProviderCredentialsTest extends TestCase
 
     private function saved(string $driver, array $configuration): BackupProvider
     {
+        $this->drive->folder('archives');
         $provider = $this->provider('Offsite');
         $provider->update(['driver' => $driver, 'configuration' => $configuration]);
 

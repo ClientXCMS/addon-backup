@@ -2,6 +2,8 @@
 
 namespace App\Addons\Backup\Http\Controllers\Admin;
 
+use App\Addons\Backup\Destinations\GoogleDriveBackupDestination;
+use App\Addons\Backup\Exceptions\BackupException;
 use App\Addons\Backup\Models\BackupProvider;
 use App\Addons\Backup\Support\ProviderConfiguration;
 use App\Http\Controllers\Admin\AbstractCrudController;
@@ -11,6 +13,7 @@ use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BackupProviderController extends AbstractCrudController
@@ -136,11 +139,29 @@ class BackupProviderController extends AbstractCrudController
             'retention_days' => 'required|integer|min:0',
         ] + ProviderConfiguration::rules($driver), [], ProviderConfiguration::attributes($driver));
 
+        $configuration = ProviderConfiguration::complete($driver, $validated['configuration'], $provider?->driver, $provider?->configuration ?? []);
+        if ($driver === 'google' && $request->has('enabled')) {
+            $this->checkGoogleDrive($configuration);
+        }
+
         return [
             'driver' => $driver,
             'enabled' => $request->has('enabled'),
-            'configuration' => ProviderConfiguration::complete($driver, $validated['configuration'], $provider?->driver, $provider?->configuration ?? []),
+            'configuration' => $configuration,
         ] + $validated;
+    }
+
+    /** @param  array<string, mixed>  $configuration */
+    private function checkGoogleDrive(array $configuration): void
+    {
+        config(['filesystems.disks.backups' => $configuration]);
+        try {
+            (new GoogleDriveBackupDestination('backups'))->check();
+        } catch (BackupException $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages(['configuration' => $exception->getMessage()]);
+        }
     }
 
     private function getDrivers()

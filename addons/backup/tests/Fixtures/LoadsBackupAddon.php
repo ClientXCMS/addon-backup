@@ -31,6 +31,8 @@ trait LoadsBackupAddon
 
     private RecordingRestoreService $restorer;
 
+    private FakeGoogleDrive $drive;
+
     /** @var list<array<string, mixed>> */
     private array $logged = [];
 
@@ -73,6 +75,8 @@ trait LoadsBackupAddon
         // Declared here: the classes of the addon are known once the application has loaded it.
         require_once __DIR__.'/RecordingRestoreService.php';
         require_once __DIR__.'/StubbedDumpBackupService.php';
+        require_once __DIR__.'/FakeGoogleDrive.php';
+        $this->drive = FakeGoogleDrive::install();
         $this->app->bind(BackupService::class, StubbedDumpBackupService::class);
         $this->restorer = new RecordingRestoreService(new BackupService);
         $this->app->instance(RestoreService::class, $this->restorer);

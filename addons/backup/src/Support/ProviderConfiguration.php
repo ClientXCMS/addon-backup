@@ -39,7 +39,7 @@ final class ProviderConfiguration
             'client_id' => self::CREDENTIAL,
             'client_secret' => self::CREDENTIAL,
             'refresh_token' => self::CREDENTIAL,
-            'folder' => self::TEXT,
+            'folder' => ['nullable', 'string', 'max:255', 'alpha_dash:ascii'],
         ],
     ];
 
@@ -91,6 +91,11 @@ final class ProviderConfiguration
                 $needed[$field] = __('backup::providers.credential_needed', ['field' => self::label($field)]);
             }
             $sent[$field] = $saved[$field];
+        }
+        foreach ($driver === 'google' ? self::credentials($driver) : [] as $field) {
+            if (blank($sent[$field] ?? null)) {
+                $needed[$field] ??= __('validation.required', ['attribute' => self::label($field)]);
+            }
         }
         if ($needed !== []) {
             throw ValidationException::withMessages(self::prefixed($needed));

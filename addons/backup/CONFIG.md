@@ -56,9 +56,11 @@ Pour le stockage objet cloud compatible S3.
 
 Pour sauvegarder sur votre espace Google Drive personnel ou partagé.
 
-- **Client ID / Client Secret :** Obtenus via la Google Cloud Console.
-- **Refresh Token :** Jeton permettant l'accès longue durée sans reconnexion.
-- **Folder ID (Facultatif) :** L'ID du dossier Google Drive où ranger les fichiers (visible dans l'URL du dossier sur Drive).
+- **Client ID / Client Secret :** Un identifiant OAuth créé dans la Google Cloud Console, API Google Drive activée.
+- **Refresh Token :** Jeton du compte Google qui garde les archives. Portée `https://www.googleapis.com/auth/drive.file` sans dossier choisi, `https://www.googleapis.com/auth/drive` avec un dossier choisi.
+- **Folder ID (Facultatif) :** L'ID du dossier Google Drive où ranger les archives (visible dans l'URL du dossier sur Drive). Sans lui, elles vont dans un dossier `backups` à la racine. Donnez un dossier à chaque installation qui partage le même compte. Sur un Drive partagé, le compte doit pouvoir y supprimer des fichiers.
 
 > [!NOTE]
-> Ce driver nécessite les packages `masbug/flysystem-google-drive-ext` et `google/apiclient`.
+> Un fournisseur activé est essayé à l'enregistrement : un identifiant refusé ou un dossier inaccessible s'affiche aussitôt. Une archive supprimée l'est définitivement, sans passer par la corbeille.
+>
+> Une application OAuth externe laissée au statut « Testing » reçoit un jeton valable 7 jours : publiez-la avant de créer le jeton ([documentation de Google](https://developers.google.com/identity/protocols/oauth2)).
