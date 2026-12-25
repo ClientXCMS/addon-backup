@@ -16,6 +16,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Corrigé
 
 - Une sauvegarde que le stockage n'accepte pas est notée en échec dans le journal des sauvegardes, avec un message. La cause est écrite dans le journal de l'application, et l'archive temporaire est supprimée du serveur.
+- Télécharger ou supprimer une archive aboutit quand un autre fournisseur ne répond pas : la recherche continue chez les suivants, et le journal de l'application nomme celui qui a échoué (`Backup provider not searched`). Si l'archive n'est trouvée nulle part, un message le dit.
 
 ### Modifié
 

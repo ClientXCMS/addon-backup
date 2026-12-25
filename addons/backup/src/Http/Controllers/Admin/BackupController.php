@@ -125,15 +125,14 @@ class BackupController extends Controller
     public function download(string $identifier)
     {
         $this->authorizeAction();
-        $descriptor = $this->backupService->getBackup($identifier);
-        if ($descriptor === null) {
-            abort(404);
-        }
-
         $tempFile = storage_path('framework/backup/downloads/' . Str::uuid() . '.zip');
         File::ensureDirectoryExists(dirname($tempFile));
 
         try {
+            $descriptor = $this->backupService->getBackup($identifier);
+            if ($descriptor === null) {
+                abort(404);
+            }
             $this->backupService->getDestination()->downloadBackup($identifier, $tempFile);
             return response()->download($tempFile, $descriptor->filename)->deleteFileAfterSend(true);
         } catch (BackupException $exception) {

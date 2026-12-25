@@ -15,9 +15,11 @@ use App\Models\Admin\Setting;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 class BackupService
 {
@@ -78,35 +80,35 @@ class BackupService
     }
 
     /**
-     * Get a backup descriptor by its identifier.
+     * Look for a backup on every provider, and keep the one that holds it as the destination.
+     *
+     * @throws BackupException when the archive is not found and a provider did not answer
      */
     public function getBackup(string $identifier): ?\App\Addons\Backup\DTO\BackupDescriptor
     {
-        if ($this->destination) {
-            return $this->destination->getBackup($identifier);
-        }
+        // The provider the journal names comes first, even when it is disabled.
+        $named = \App\Addons\Backup\Models\BackupLog::where('identifier', $identifier)->first()?->provider;
+        $providers = collect([$named])->filter()->concat(BackupProvider::where('enabled', true)->get())->unique('id');
 
-        return $this->findAndSetProviderForBackup($identifier)?->getBackup($identifier);
-    }
-
-    /**
-     * Find the provider for a given backup identifier and set it.
-     */
-    public function findAndSetProviderForBackup(string $identifier): ?BackupDestination
-    {
-        // First try via logs
-        $log = \App\Addons\Backup\Models\BackupLog::where('identifier', $identifier)->first();
-        if ($log && $log->provider && $this->forProvider($log->provider)->getDestination()->getBackup($identifier)) {
-            return $this->destination;
-        }
-
-        // Fallback: search all active providers
-        $providers = BackupProvider::where('enabled', true)->get();
+        $isComplete = true;
         foreach ($providers as $provider) {
-            $this->forProvider($provider);
-            if ($this->destination->getBackup($identifier)) {
-                return $this->destination;
+            try {
+                if ($backup = $this->forProvider($provider)->getDestination()->getBackup($identifier)) {
+                    return $backup;
+                }
+            } catch (Throwable $exception) {
+                $isComplete = false;
+                Log::warning('Backup provider not searched', [
+                    'provider_id' => $provider->id,
+                    'identifier' => $identifier,
+                    'error' => $exception->getMessage(),
+                    'cause' => $exception->getPrevious()?->getMessage(),
+                ]);
             }
+        }
+
+        if (! $isComplete) {
+            throw new BackupException(__('backup::lang.messages.search_incomplete'));
         }
 
         return null;

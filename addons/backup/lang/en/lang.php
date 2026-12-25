@@ -41,6 +41,7 @@ return [
     'confirm_restore' => 'Are you sure you want to restore this backup? This action may overwrite existing data.',
     'confirm_delete' => 'Are you sure you want to delete this backup?',
     'messages' => [
+        'search_incomplete' => 'This archive was not found, and a provider did not answer: the archive may be there. The application log names it.',
         'store_failed' => 'The storage did not accept the backup. The cause is written in the application log.',
         'run_success' => 'Backup :id has been created successfully.',
         'restore_db_success' => 'Database restored from backup.',

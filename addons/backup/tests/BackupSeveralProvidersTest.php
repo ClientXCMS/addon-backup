@@ -2,6 +2,9 @@
 
 use App\Addons\Backup\Models\BackupLog;
 use App\Addons\Backup\Models\BackupProvider;
+use App\Addons\Backup\Services\BackupService;
+use Illuminate\Support\Facades\File;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 require_once __DIR__.'/Fixtures/LoadsBackupAddon.php';
@@ -9,6 +12,8 @@ require_once __DIR__.'/Fixtures/LoadsBackupAddon.php';
 class BackupSeveralProvidersTest extends TestCase
 {
     use LoadsBackupAddon;
+
+    private ?string $unreadable = null;
 
     public function test_two_scheduled_runs_store_the_archives_of_each_provider_on_its_own_storage(): void
     {
@@ -72,6 +77,98 @@ class BackupSeveralProvidersTest extends TestCase
 
         $this->assertSame([], $this->stored($first, 'zip'));
         $this->assertSame(0, BackupLog::count());
+    }
+
+    public static function failures(): array
+    {
+        return ['a provider that does not answer' => [true], 'a storage that cannot be read' => [false]];
+    }
+
+    #[DataProvider('failures')]
+    public function test_an_archive_is_reached_while_another_provider_fails(bool $isRemote): void
+    {
+        $member = $this->member();
+        $failing = $this->failing($isRemote);
+        $second = $this->provider('Second');
+
+        foreach ([false, true] as $isNamed) {
+            $this->dropArchive($second, 'held-by-second', 'dump');
+            if ($isNamed) {
+                BackupLog::create(['provider_id' => $failing->id, 'identifier' => 'held-by-second', 'status' => 'success', 'started_at' => now()]);
+            }
+            $this->logged = [];
+
+            $this->be($member, 'admin')->get(route('admin.backups.download', 'held-by-second'))->assertOk();
+            $this->assertCount(1, $this->logged('Backup provider not searched'));
+            $entry = $this->logged('Backup provider not searched')[0];
+            $this->assertSame(['warning', $failing->id, 'held-by-second'], [$entry['level'], $entry['provider_id'], $entry['identifier']]);
+            $this->assertNotEmpty($entry['error']);
+            $this->assertStringNotContainsString('saved-', json_encode($entry));
+
+            $this->delete(route('admin.backups.destroy', 'held-by-second'))->assertSessionHas('success', __('backup::lang.messages.delete_success'));
+            $this->assertSame([], $this->stored($second, 'zip'));
+        }
+    }
+
+    #[DataProvider('failures')]
+    public function test_an_archive_that_is_not_found_while_a_provider_fails_is_not_said_missing(bool $isRemote): void
+    {
+        $this->failing($isRemote);
+        $this->provider('Second');
+        $this->be($this->member(), 'admin')->from(route('admin.backups.index'));
+
+        $this->get(route('admin.backups.download', 'unknown'))->assertRedirect(route('admin.backups.index'))->assertSessionHas('error', __('backup::lang.messages.search_incomplete'));
+        $this->from(route('admin.backups.index'))->delete(route('admin.backups.destroy', 'unknown'))->assertSessionHas('error', __('backup::lang.messages.search_incomplete'));
+
+        foreach (['fr', 'en'] as $locale) {
+            $this->assertTrue(trans()->hasForLocale('backup::lang.messages.search_incomplete', $locale));
+        }
+    }
+
+    public function test_a_search_without_a_result_leaves_the_next_one_look_everywhere(): void
+    {
+        $this->dropArchive($this->provider('First'), 'held-by-first', 'dump');
+        $this->provider('Second');
+        $service = app(BackupService::class);
+
+        $this->assertNull($service->getBackup('unknown'));
+        $this->assertSame('held-by-first', $service->getBackup('held-by-first')?->identifier);
+        $this->be($this->member(), 'admin')->get(route('admin.backups.download', 'unknown'))->assertNotFound();
+    }
+
+    public function test_an_archive_of_a_disabled_provider_is_reached_when_the_journal_names_it(): void
+    {
+        $disabled = $this->provider('Disabled');
+        $disabled->update(['enabled' => false]);
+        $this->dropArchive($disabled, 'held-by-disabled', 'dump');
+        $service = app(BackupService::class);
+
+        $this->assertNull($service->getBackup('held-by-disabled'));
+        BackupLog::create(['provider_id' => $disabled->id, 'identifier' => 'held-by-disabled', 'status' => 'success', 'started_at' => now()]);
+        $this->assertSame('held-by-disabled', $service->getBackup('held-by-disabled')?->identifier);
+    }
+
+    private function failing(bool $isRemote): BackupProvider
+    {
+        $provider = $this->provider('Failing');
+        if ($isRemote) {
+            $this->drive->isReachable = false;
+            $provider->update(['driver' => 'google', 'configuration' => FakeGoogleDrive::CREDENTIALS]);
+        } else {
+            File::ensureDirectoryExists($provider->configuration['root'].'/backups');
+            chmod($provider->configuration['root'].'/backups', 0);
+            $this->unreadable = $provider->configuration['root'].'/backups';
+        }
+
+        return $provider;
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->unreadable !== null) {
+            chmod($this->unreadable, 0700);
+        }
+        parent::tearDown();
     }
 
     /** @return list<string> */
