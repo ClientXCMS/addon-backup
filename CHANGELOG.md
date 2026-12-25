@@ -74,7 +74,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Après la mise à jour
 
-- Lancez les migrations (`php artisan migrate`) : la colonne `checksum` s'ajoute à la table `backup_logs`. La mise à jour depuis la page des extensions ne le fait pas. Tant que la colonne manque, les sauvegardes continuent sans empreinte et aucune archive ne se restaure depuis la page.
+- Une migration ajoute la colonne `checksum` à la table `backup_logs` : avec ClientXCMS 2.18 ou plus récent, la mise à jour de l'extension activée la joue, avec une version antérieure, lancez `php artisan migrate`. Tant que la colonne manque, les sauvegardes continuent sans empreinte et aucune archive ne se restaure depuis la page.
 - Les archives créées avant cette version n'ont pas d'empreinte. Lancez une nouvelle sauvegarde. Pour restaurer une archive plus ancienne, une archive venue d'une autre installation ou une archive d'un fournisseur supprimé puis recréé, acceptez-la d'abord sur le serveur par `php artisan backup:trust <identifiant>`. Ajoutez `--provider=<id>` quand le journal ne désigne pas son fournisseur. Ajoutez-le aussi quand la restauration répond que l'archive est introuvable alors que la page la liste : le journal désigne un autre fournisseur que celui qui la garde.
 - Accepter une archive chez un fournisseur retire l'empreinte enregistrée pour elle chez les autres : la restauration la prend chez le dernier fournisseur accepté.
 - Supprimer un fournisseur supprime son journal, donc les empreintes de ses archives.
