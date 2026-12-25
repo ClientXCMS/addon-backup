@@ -143,7 +143,10 @@ class FakeGoogleDrive
 
     private function page(array $query): Response
     {
-        $isAsked = preg_match("#^'([\w-]+)' in parents(?: and name = '([^']+)' and mimeType = '([^']+)')? and trashed = false$#", $query['q'], $asked);
+        // A quote or a backslash of a value follows a backslash.
+        $value = "'((?:[^'\\\\]|\\\\['\\\\])+)'";
+        $isAsked = preg_match("#^$value in parents(?: and name = $value and mimeType = $value)? and trashed = false$#", $query['q'], $asked);
+        $asked = array_map(stripslashes(...), $asked);
         if (! $isAsked || [$query['includeItemsFromAllDrives'] ?? null, $query['supportsAllDrives'] ?? null] !== ['true', 'true']) {
             return $this->error(400, 'invalid');
         }

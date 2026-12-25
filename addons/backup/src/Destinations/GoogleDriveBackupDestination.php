@@ -128,7 +128,7 @@ class GoogleDriveBackupDestination extends AbstractBackupDestination
     {
         if ($this->files === null) {
             $folder = $this->folder();
-            $this->files = $folder === null ? [] : $this->find("'".addcslashes($folder, "\\'")."' in parents");
+            $this->files = $folder === null ? [] : $this->find(self::quoted($folder).' in parents');
         }
 
         return $this->files;
@@ -136,7 +136,12 @@ class GoogleDriveBackupDestination extends AbstractBackupDestination
 
     private function folder(): ?string
     {
-        return $this->folder ??= collect($this->find("'root' in parents and name = '{$this->basePath}' and mimeType = '".self::FOLDER."'"))->first()?->getId();
+        return $this->folder ??= collect($this->find("'root' in parents and name = ".self::quoted($this->basePath)." and mimeType = '".self::FOLDER."'"))->first()?->getId();
+    }
+
+    private static function quoted(string $value): string
+    {
+        return "'".addcslashes($value, "\\'")."'";
     }
 
     private function createFolder(): string

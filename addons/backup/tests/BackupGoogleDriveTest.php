@@ -78,6 +78,27 @@ class BackupGoogleDriveTest extends TestCase
         $this->assertCount(2, preg_grep('#^GET .*/drive/v3/files/#', $this->drive->requests));
     }
 
+    public static function savedNames(): array
+    {
+        return ['the name of the folder' => [['base_path' => "l'archive\\2026"]], 'the identifier of the folder' => [['folder' => "l'archive\\2026"]]];
+    }
+
+    #[DataProvider('savedNames')]
+    public function test_a_folder_saved_with_a_quote_is_found_again(array $settings): void
+    {
+        $this->drive->folder("l'archive\\2026");
+        $provider = $this->google(null);
+        $provider->update(['configuration' => $settings + $provider->configuration]);
+
+        $this->backUp($this->member(), $provider)->assertSessionHas('success');
+        $folders = count(array_filter($this->drive->files, fn (array $file) => ! isset($file['content'])));
+        $this->backUp($this->member(), $provider)->assertSessionHas('success');
+
+        $this->assertCount($folders, array_filter($this->drive->files, fn (array $file) => ! isset($file['content'])));
+        $service = app(BackupService::class)->forProvider($provider);
+        $this->assertCount(2, $service->getDestination()->listBackups());
+    }
+
     public function test_a_destination_already_listed_lists_the_archive_it_stores_next(): void
     {
         $this->drive->folder('chosen');
