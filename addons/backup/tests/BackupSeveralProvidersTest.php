@@ -4,6 +4,7 @@ use App\Addons\Backup\Models\BackupLog;
 use App\Addons\Backup\Models\BackupProvider;
 use App\Addons\Backup\Services\BackupService;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -146,6 +147,42 @@ class BackupSeveralProvidersTest extends TestCase
         $this->assertNull($service->getBackup('held-by-disabled'));
         BackupLog::create(['provider_id' => $disabled->id, 'identifier' => 'held-by-disabled', 'status' => 'success', 'started_at' => now()]);
         $this->assertSame('held-by-disabled', $service->getBackup('held-by-disabled')?->identifier);
+    }
+
+    #[DataProvider('unreachable')]
+    public function test_the_journal_names_a_failing_provider_without_its_credentials(string $driver, array $configuration, string $expected): void
+    {
+        // The S3 storage is a package the operator adds: its errors repeat the address and the answer of the server.
+        Storage::extend('s3', function ($app, array $config) {
+            $error = 'Error executing "ListObjectsV2" on "'.$config['endpoint'].'/backups"; <AWSAccessKeyId>'.$config['key'].'</AWSAccessKeyId>';
+            throw new RuntimeException($error, 0, new RuntimeException($error));
+        });
+        $failing = $this->provider('Failing');
+        $failing->update(['driver' => $driver, 'configuration' => $configuration]);
+        $this->dropArchive($this->provider('Second'), 'held-by-second', 'dump');
+        $this->be($this->member(), 'admin');
+
+        $this->get(route('admin.backups.download', 'held-by-second'))->assertOk();
+        $this->get(route('admin.backups.index'))->assertOk();
+
+        $entry = $this->logged('Backup provider not searched')[0];
+        $this->assertStringContainsString($expected, $entry['error']);
+        $this->assertNotEmpty($entry['cause']);
+        $listed = array_column(array_filter($this->logged, fn (array $entry) => str_starts_with($entry['message'], 'Could not list backups for provider Failing')), 'message');
+        $this->assertCount(1, $listed);
+        $this->assertStringContainsString($expected, $listed[0]);
+        $this->assertStringNotContainsString('saved-', print_r($this->logged, true));
+    }
+
+    public static function unreachable(): array
+    {
+        $server = ['username' => 'saved-user', 'password' => 'saved-password', 'port' => 1, 'root' => '/', 'timeout' => 1];
+        $bucket = ['key' => 'saved-key', 'secret' => 'saved-secret', 'region' => 'eu', 'bucket' => 'backups'];
+
+        return [
+            'a server' => ['sftp', $server + ['host' => 'saved-name:saved-p@ss/word@127.0.0.1'], 'Unable to connect to host: 127.0.0.1'],
+            'a bucket' => ['s3', $bucket + ['endpoint' => 'https://saved-name:saved-word@s3.example.com/a@b'], '"https://s3.example.com/a@b/backups"; <AWSAccessKeyId>***<'],
+        ];
     }
 
     private function failing(bool $isRemote): BackupProvider

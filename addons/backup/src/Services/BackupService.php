@@ -37,6 +37,12 @@ class BackupService
             // Ensure port is an integer
             $config['port'] = (int) $config['port'];
         }
+        // The errors of a storage repeat its address: the credentials have fields of their own.
+        foreach (['host' => '#^.*@#', 'endpoint' => '#(?<=^|://)[^/]*@#'] as $field => $credentials) {
+            if (isset($config[$field])) {
+                $config[$field] = preg_replace($credentials, '', $config[$field], 1);
+            }
+        }
         config(['filesystems.disks.backups' => $config]);
 
         $this->destination = $this->createDestination();
@@ -101,8 +107,8 @@ class BackupService
                 Log::warning('Backup provider not searched', [
                     'provider_id' => $provider->id,
                     'identifier' => $identifier,
-                    'error' => $exception->getMessage(),
-                    'cause' => $exception->getPrevious()?->getMessage(),
+                    'error' => $provider->withoutCredentials($exception->getMessage()),
+                    'cause' => $provider->withoutCredentials((string) $exception->getPrevious()?->getMessage()),
                 ]);
             }
         }

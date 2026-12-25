@@ -20,6 +20,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Modifié
 
+- Pour un intégrateur : `BackupService::findAndSetProviderForBackup()` est retirée. `BackupService::getBackup()` cherche chez tous les fournisseurs et garde celui qui a l'archive, à lire par `getDestination()`.
+- Quand un fournisseur ne répond pas, le journal de l'application donne la cause sans ses identifiants de connexion. Une adresse saisie avec un nom et un mot de passe (`nom:motdepasse@serveur`) est utilisée sans eux : ils ont leurs propres champs.
 - L'export lit toutes les tables dans une seule transaction, telles qu'elles sont à l'instant où il commence : ce qui est écrit pendant la sauvegarde n'est pas dans l'archive.
 - La fiche d'un fournisseur ne remplit plus les champs d'identification (nom d'utilisateur, mot de passe, clés, secrets, jeton). Un champ laissé vide garde la valeur enregistrée, un champ rempli la remplace.
 - Changer le pilote, l'hôte, le port ou l'endpoint d'un fournisseur demande de saisir à nouveau ses identifiants.

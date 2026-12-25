@@ -65,7 +65,7 @@ final class ProviderConfiguration
     /** @return list<string> */
     public static function credentials(string $driver): array
     {
-        return array_keys(self::FIELDS[$driver], self::CREDENTIAL, true);
+        return array_keys(self::FIELDS[$driver] ?? [], self::CREDENTIAL, true);
     }
 
     /**

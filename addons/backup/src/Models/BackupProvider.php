@@ -2,6 +2,7 @@
 
 namespace App\Addons\Backup\Models;
 
+use App\Addons\Backup\Support\ProviderConfiguration;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,6 +30,14 @@ class BackupProvider extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(BackupLog::class, 'provider_id')->orderByDesc('created_at');
+    }
+
+    /** The error of a storage, as it goes to the journal. */
+    public function withoutCredentials(string $error): string
+    {
+        $saved = array_intersect_key($this->configuration ?? [], array_flip(ProviderConfiguration::credentials($this->driver)));
+
+        return strtr($error, array_fill_keys(array_filter($saved, filled(...)), '***'));
     }
 
     public function getSuccessRateAttribute(): ?float

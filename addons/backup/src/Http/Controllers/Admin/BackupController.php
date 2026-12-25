@@ -50,7 +50,7 @@ class BackupController extends Controller
                     $backups->push($backup);
                 }
             } catch (\Exception $e) {
-                Log::warning("Could not list backups for provider {$provider->name}: " . $e->getMessage());
+                Log::warning("Could not list backups for provider {$provider->name}: " . $provider->withoutCredentials($e->getMessage()));
             }
         }
 
