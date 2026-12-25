@@ -29,6 +29,8 @@ class BackupService
     {
         $config = $provider->configuration ?? [];
         $config['driver'] = $provider->driver;
+        // The disk answers false when it fails: the cause goes to the journal of the application.
+        $config['report'] = true;
         if (array_key_exists('port', $config)) {
             // Ensure port is an integer
             $config['port'] = (int) $config['port'];

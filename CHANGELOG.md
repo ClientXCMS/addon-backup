@@ -11,6 +11,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Restaurer la base, ou tout restaurer, propose une case « Supprimer aussi les tables créées après cette sauvegarde, avec leurs données ». Cochée, elle remet la base dans l'état où `php artisan migrate` aboutit après la restauration d'une archive antérieure à une mise à jour. Elle est décochée par défaut : ces tables restent alors en place, et un message les nomme.
 - L'export de la base se termine par une ligne qui le déclare complet et nomme les tables qu'il laisse de côté. Une archive sans cette ligne (export partiel, export venu d'un autre outil, archive créée jusqu'à 1.1.2) ne supprime aucune autre table, case cochée ou non.
 
+### Corrigé
+
+- Une sauvegarde que le stockage n'accepte pas est notée en échec dans le journal des sauvegardes, avec un message. La cause est écrite dans le journal de l'application, et l'archive temporaire est supprimée du serveur.
+
 ### Modifié
 
 - L'export lit toutes les tables dans une seule transaction, telles qu'elles sont à l'instant où il commence : ce qui est écrit pendant la sauvegarde n'est pas dans l'archive.

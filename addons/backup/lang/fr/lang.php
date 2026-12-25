@@ -41,6 +41,7 @@ return [
     'confirm_restore' => 'Êtes-vous sûr de vouloir restaurer cette sauvegarde ? Cette action peut écraser les données existantes.',
     'confirm_delete' => 'Êtes-vous sûr de vouloir supprimer cette sauvegarde ?',
     'messages' => [
+        'store_failed' => 'Le stockage n\'a pas accepté la sauvegarde. La cause est écrite dans le journal de l\'application.',
         'run_success' => 'La sauvegarde :id a été créée avec succès.',
         'restore_db_success' => 'Base de données restaurée depuis la sauvegarde.',
         'restore_storage_success' => 'Storage restauré depuis la sauvegarde.',

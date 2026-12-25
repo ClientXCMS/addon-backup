@@ -41,20 +41,28 @@ abstract class AbstractDiskBackupDestination implements BackupDestination
         $metadata['filename'] = $metadata['filename'] ?? $this->buildFilename($identifier);
 
         $archivePath = $pathToBackupDirectory . '.zip';
-        ZipHelper::zipDirectory($pathToBackupDirectory, $archivePath);
-        $checksum = hash_file('sha256', $archivePath);
-
-        $filesystem = $this->filesystem();
-        $stream = fopen($archivePath, 'r');
-        $filesystem->put($this->zipPath($identifier), $stream);
-        if (is_resource($stream)) {
-            fclose($stream);
+        try {
+            ZipHelper::zipDirectory($pathToBackupDirectory, $archivePath);
+            $checksum = hash_file('sha256', $archivePath);
+            $stream = fopen($archivePath, 'r');
+            $this->write($this->zipPath($identifier), $stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+            $this->write($this->metadataPath($identifier), json_encode($metadata, JSON_PRETTY_PRINT));
+        } finally {
+            File::delete($archivePath);
         }
-        $filesystem->put($this->metadataPath($identifier), json_encode($metadata, JSON_PRETTY_PRINT));
-
-        File::delete($archivePath);
 
         return new StoredBackup($identifier, $checksum);
+    }
+
+    /** @param  resource|string  $contents */
+    private function write(string $path, $contents): void
+    {
+        if (! $this->filesystem->put($path, $contents)) {
+            throw new BackupException(__('backup::lang.messages.store_failed'));
+        }
     }
 
     public function listBackups(): array
