@@ -50,7 +50,7 @@ class BackupController extends Controller
                     $backups->push($backup);
                 }
             } catch (\Exception $e) {
-                Log::warning("Could not list backups for provider {$provider->name}: " . $e->getMessage());
+                Log::warning("Could not list backups for provider {$provider->name}: " . $provider->withoutCredentials($e->getMessage()));
             }
         }
 
@@ -107,12 +107,7 @@ class BackupController extends Controller
         try {
             $this->backupService->forProvider($provider);
             $result = $this->backupService->runBackup($includeDatabase, $includeStorage, $provider->retention_days, true);
-            $log->update([
-                'status' => 'success',
-                'identifier' => $result->identifier,
-                'type' => $result->type,
-                'completed_at' => now(),
-            ]);
+            $log->complete($result);
 
             return back()->with('success', __('backup::lang.messages.run_success', ['id' => $result->identifier]));
         } catch (BackupException | \Exception $exception) {
@@ -130,15 +125,14 @@ class BackupController extends Controller
     public function download(string $identifier)
     {
         $this->authorizeAction();
-        $descriptor = $this->backupService->getBackup($identifier);
-        if ($descriptor === null) {
-            abort(404);
-        }
-
         $tempFile = storage_path('framework/backup/downloads/' . Str::uuid() . '.zip');
         File::ensureDirectoryExists(dirname($tempFile));
 
         try {
+            $descriptor = $this->backupService->getBackup($identifier);
+            if ($descriptor === null) {
+                abort(404);
+            }
             $this->backupService->getDestination()->downloadBackup($identifier, $tempFile);
             return response()->download($tempFile, $descriptor->filename)->deleteFileAfterSend(true);
         } catch (BackupException $exception) {
@@ -148,13 +142,14 @@ class BackupController extends Controller
         }
     }
 
-    public function restoreDatabase(string $identifier): RedirectResponse
+    public function restoreDatabase(Request $request, string $identifier): RedirectResponse
     {
         $this->authorizeAction();
 
         try {
-            $this->restoreService->restoreDatabaseFromBackup($identifier);
-            return back()->with('success', __('backup::lang.messages.restore_db_success'));
+            $dropNewerTables = $request->boolean('drop_newer_tables');
+            $newer = $this->restoreService->restoreDatabaseFromBackup($identifier, $dropNewerTables);
+            return back()->with('success', __('backup::lang.messages.restore_db_success'))->with($this->newerTablesNotice($newer, $dropNewerTables));
         } catch (BackupException $exception) {
             Log::error('Database restore failed', ['exception' => $exception]);
             return back()->with('error', $exception->getMessage());
@@ -174,13 +169,14 @@ class BackupController extends Controller
         }
     }
 
-    public function restoreAll(string $identifier): RedirectResponse
+    public function restoreAll(Request $request, string $identifier): RedirectResponse
     {
         $this->authorizeAction();
 
         try {
-            $this->restoreService->restoreAllFromBackup($identifier);
-            return back()->with('success', __('backup::lang.messages.restore_all_success'));
+            $dropNewerTables = $request->boolean('drop_newer_tables');
+            $newer = $this->restoreService->restoreAllFromBackup($identifier, $dropNewerTables);
+            return back()->with('success', __('backup::lang.messages.restore_all_success'))->with($this->newerTablesNotice($newer, $dropNewerTables));
         } catch (BackupException $exception) {
             Log::error('Backup restore failed', ['exception' => $exception]);
             return back()->with('error', $exception->getMessage());
@@ -205,6 +201,19 @@ class BackupController extends Controller
             Log::error('Backup deletion failed', ['exception' => $exception]);
             return back()->with('error', $exception->getMessage());
         }
+    }
+
+    /**
+     * @param  ?list<string>  $newer
+     * @return array<string, string>
+     */
+    private function newerTablesNotice(?array $newer, bool $dropNewerTables): array
+    {
+        return match (true) {
+            $newer === null && $dropNewerTables => ['warning' => __('backup::lang.messages.restore_tables_unknown')],
+            $newer !== null && $newer !== [] => ['warning' => __('backup::lang.messages.restore_tables_left', ['tables' => e(implode(', ', $newer))])],
+            default => [],
+        };
     }
 
     protected function authorizeAction(): void

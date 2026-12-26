@@ -2,9 +2,19 @@
 
 namespace App\Addons\Backup\Http\Controllers\Admin;
 
+use App\Addons\Backup\Destinations\GoogleDriveBackupDestination;
+use App\Addons\Backup\Exceptions\BackupException;
 use App\Addons\Backup\Models\BackupProvider;
+use App\Addons\Backup\Support\ProviderConfiguration;
 use App\Http\Controllers\Admin\AbstractCrudController;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BackupProviderController extends AbstractCrudController
 {
@@ -55,23 +65,16 @@ class BackupProviderController extends AbstractCrudController
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'driver' => 'required|string|in:local,ftp,sftp,s3,google',
-            'configuration' => 'required|array',
-            'enabled' => 'nullable',
-            'frequency_hours' => 'required|integer|min:1',
-            'retention_days' => 'required|integer|min:0',
-        ]);
+        $this->checkPermission('create');
 
-        $validated['enabled'] = $request->has('enabled');
-        
-        $provider = BackupProvider::create($validated);
+        $provider = BackupProvider::create($this->validated($request));
         return $this->storeRedirect($provider);
     }
 
     public function show(BackupProvider $provider)
     {
+        $this->checkPermission('show', $provider);
+
         $params = [
             'item' => $provider,
             'drivers' => $this->getDrivers(),
@@ -89,26 +92,76 @@ class BackupProviderController extends AbstractCrudController
 
     public function update(Request $request, BackupProvider $provider)
     {
-        
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'driver' => 'required|string|in:local,ftp,sftp,s3,google',
-            'configuration' => 'required|array',
-            'enabled' => 'nullable',
-            'frequency_hours' => 'required|integer|min:1',
-            'retention_days' => 'required|integer|min:0',
-        ]);
+        $this->checkPermission('update', $provider);
 
-        $validated['enabled'] = $request->has('enabled');
-
-        $provider->update($validated);
+        $provider->update($this->validated($request, $provider));
         return $this->updateRedirect($provider);
     }
     
     public function destroy(BackupProvider $provider)
     {
+        $this->checkPermission('delete', $provider);
+
         $provider->delete();
         return $this->destroyRedirect($provider);
+    }
+
+    protected function checkPermission(string $action, ?Model $model = null)
+    {
+        try {
+            parent::checkPermission($action, $model);
+        } catch (HttpException $exception) {
+            Log::warning('Backup provider action refused', [
+                'action' => $action,
+                'provider_id' => $model?->getKey(),
+                'admin_id' => auth('admin')->id(),
+            ]);
+
+            throw $exception;
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?BackupProvider $provider = null): array
+    {
+        $driver = $request->validate(['driver' => ['required', 'string', Rule::in(array_keys(ProviderConfiguration::FIELDS))]])['driver'];
+
+        // The input of a rejected form goes to the session.
+        $handler = app(ExceptionHandler::class);
+        if ($handler instanceof Handler) {
+            $handler->dontFlash(array_map(fn (string $field) => 'configuration.'.$field, ProviderConfiguration::credentials($driver)));
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'enabled' => 'nullable',
+            'frequency_hours' => 'required|integer|min:1',
+            'retention_days' => 'required|integer|min:0',
+        ] + ProviderConfiguration::rules($driver), [], ProviderConfiguration::attributes($driver));
+
+        $configuration = ProviderConfiguration::complete($driver, $validated['configuration'], $provider?->driver, $provider?->configuration ?? []);
+        if ($driver === 'google' && $request->has('enabled')) {
+            $this->checkGoogleDrive($configuration);
+        }
+
+        return [
+            'driver' => $driver,
+            'enabled' => $request->has('enabled'),
+            'configuration' => $configuration,
+        ] + $validated;
+    }
+
+    /** @param  array<string, mixed>  $configuration */
+    private function checkGoogleDrive(array $configuration): void
+    {
+        config(['filesystems.disks.backups' => $configuration]);
+        try {
+            (new GoogleDriveBackupDestination('backups'))->check();
+        } catch (BackupException $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages(['configuration' => $exception->getMessage()]);
+        }
     }
 
     private function getDrivers()

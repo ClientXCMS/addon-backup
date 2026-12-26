@@ -3,6 +3,7 @@
 namespace App\Addons\Backup\Contracts;
 
 use App\Addons\Backup\DTO\BackupDescriptor;
+use App\Addons\Backup\DTO\StoredBackup;
 
 interface BackupDestination
 {
@@ -10,9 +11,9 @@ interface BackupDestination
      * Store the prepared backup directory into the destination.
      *
      * @param  string  $pathToBackupDirectory  Absolute path to the folder that contains the backup artifacts.
-     * @return string Identifier generated for the stored backup.
+     * @return StoredBackup Identifier generated for the stored backup, and SHA-256 fingerprint of its archive.
      */
-    public function store(string $pathToBackupDirectory): string;
+    public function store(string $pathToBackupDirectory): StoredBackup;
 
     /**
      * List available backups.

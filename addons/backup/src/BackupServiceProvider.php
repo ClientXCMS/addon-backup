@@ -3,6 +3,7 @@
 namespace App\Addons\Backup;
 
 use App\Addons\Backup\Console\Commands\RunBackupCommand;
+use App\Addons\Backup\Console\Commands\TrustBackupCommand;
 use App\Addons\Backup\Http\Controllers\Admin\BackupController;
 use App\Core\Admin\Dashboard\AdminCardWidget;
 use App\Extensions\BaseAddonServiceProvider;
@@ -18,7 +19,8 @@ class BackupServiceProvider extends BaseAddonServiceProvider
         if (app()->runningInConsole()) {
             $this->registerSchedule();
             $this->commands([
-                RunBackupCommand::class
+                RunBackupCommand::class,
+                TrustBackupCommand::class,
             ]);
         }
     }
@@ -26,6 +28,11 @@ class BackupServiceProvider extends BaseAddonServiceProvider
     public function schedule(Schedule $schedule): void
     {
         $schedule->command('backup:run')->hourly()->name('backup:run')->sendOutputTo(storage_path('logs/backup_run.log'))->evenInMaintenanceMode();
+    }
+
+    protected function adminPermission(): string
+    {
+        return 'admin.manage_backups';
     }
 
     public function boot()

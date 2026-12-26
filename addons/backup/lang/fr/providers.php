@@ -44,6 +44,15 @@ return [
         'refresh_token' => 'Jeton de rafraîchissement',
         'folder' => 'ID du dossier',
     ],
+    'credential_saved' => 'Une valeur est enregistrée : laissez ce champ vide pour la garder.',
+    'credential_needed' => 'La destination a changé : saisissez à nouveau le champ « :field ».',
+    'google' => [
+        'folder_help' => 'Facultatif : l\'identifiant lu à la fin de l\'adresse du dossier. Sans lui, les archives vont dans un dossier « backups » à la racine du Drive.',
+        'refused' => 'Google a refusé ces identifiants : vérifiez l\'ID client, le secret client et le jeton de rafraîchissement.',
+        'folder' => 'Ce dossier Google Drive est introuvable, ou ce compte ne peut pas y ajouter et y supprimer des fichiers.',
+        'unreachable' => 'Google Drive ne répond pas : vérifiez l\'accès du serveur à Internet, puis réessayez.',
+        'failed' => 'Google Drive n\'a pas accepté l\'opération (:reason). Le détail est écrit dans le journal de l\'application.',
+    ],
     'logs' => 'Historique des sauvegardes',
     'log' => [
         'date' => 'Date',

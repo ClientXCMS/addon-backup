@@ -75,12 +75,7 @@ class RunBackupCommand extends Command
             $result = $backupService->runBackup(true, true, $provider->retention_days, false);
 
             // Update log with success
-            $log->update([
-                'status' => 'success',
-                'identifier' => $result->identifier,
-                'type' => $result->type,
-                'completed_at' => now(),
-            ]);
+            $log->complete($result);
 
             // Update last run timestamp
             $provider->update(['last_run_at' => now()]);

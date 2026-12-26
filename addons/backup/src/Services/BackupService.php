@@ -15,9 +15,11 @@ use App\Models\Admin\Setting;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 class BackupService
 {
@@ -29,9 +31,17 @@ class BackupService
     {
         $config = $provider->configuration ?? [];
         $config['driver'] = $provider->driver;
+        // The disk answers false when it fails: the cause goes to the journal of the application.
+        $config['report'] = true;
         if (array_key_exists('port', $config)) {
             // Ensure port is an integer
             $config['port'] = (int) $config['port'];
+        }
+        // The errors of a storage repeat its address: the credentials have fields of their own.
+        foreach (['host' => '#^.*@#', 'endpoint' => '#(?<=^|://)[^/]*@#'] as $field => $credentials) {
+            if (isset($config[$field])) {
+                $config[$field] = preg_replace($credentials, '', $config[$field], 1);
+            }
         }
         config(['filesystems.disks.backups' => $config]);
 
@@ -63,10 +73,6 @@ class BackupService
             }
         }
 
-        if ($driver === 'google' && ! class_exists('Masbug\Flysystem\GoogleDriveAdapter')) {
-            throw new BackupException("The Google Drive driver requires 'masbug/flysystem-google-drive-ext' and 'google/apiclient'. Run: composer require masbug/flysystem-google-drive-ext google/apiclient");
-        }
-
         return match ($driver) {
             'ftp', 'sftp' => new FtpBackupDestination($disk, $basePath),
             'google' => new GoogleDriveBackupDestination($disk, $basePath),
@@ -80,36 +86,35 @@ class BackupService
     }
 
     /**
-     * Get a backup descriptor by its identifier.
+     * Look for a backup on every provider, and keep the one that holds it as the destination.
+     *
+     * @throws BackupException when the archive is not found and a provider did not answer
      */
     public function getBackup(string $identifier): ?\App\Addons\Backup\DTO\BackupDescriptor
     {
-        if ($this->destination) {
-            return $this->destination->getBackup($identifier);
-        }
+        // The provider the journal names comes first, even when it is disabled.
+        $named = \App\Addons\Backup\Models\BackupLog::where('identifier', $identifier)->first()?->provider;
+        $providers = collect([$named])->filter()->concat(BackupProvider::where('enabled', true)->get())->unique('id');
 
-        return $this->findAndSetProviderForBackup($identifier)?->getBackup($identifier);
-    }
-
-    /**
-     * Find the provider for a given backup identifier and set it.
-     */
-    public function findAndSetProviderForBackup(string $identifier): ?BackupDestination
-    {
-        // First try via logs
-        $log = \App\Addons\Backup\Models\BackupLog::where('identifier', $identifier)->first();
-        if ($log && $log->provider) {
-            $this->forProvider($log->provider);
-            return $this->destination;
-        }
-
-        // Fallback: search all active providers
-        $providers = BackupProvider::where('enabled', true)->get();
+        $isComplete = true;
         foreach ($providers as $provider) {
-            $this->forProvider($provider);
-            if ($this->destination->getBackup($identifier)) {
-                return $this->destination;
+            try {
+                if ($backup = $this->forProvider($provider)->getDestination()->getBackup($identifier)) {
+                    return $backup;
+                }
+            } catch (Throwable $exception) {
+                $isComplete = false;
+                Log::warning('Backup provider not searched', [
+                    'provider_id' => $provider->id,
+                    'identifier' => $identifier,
+                    'error' => $provider->withoutCredentials($exception->getMessage()),
+                    'cause' => $provider->withoutCredentials((string) $exception->getPrevious()?->getMessage()),
+                ]);
             }
+        }
+
+        if (! $isComplete) {
+            throw new BackupException(__('backup::lang.messages.search_incomplete'));
         }
 
         return null;
@@ -143,7 +148,6 @@ class BackupService
             'uuid' => $identifier,
             'type' => $type,
             'created_at' => now()->toIso8601String(),
-            'app_key' => config('app.key'),
             'app_url' => config('app.url'),
             'includes_database' => $includeDatabase,
             'includes_storage' => $includeStorage,
@@ -154,7 +158,7 @@ class BackupService
         File::put($workingDirectory . '/backup.json', json_encode($metadata, JSON_PRETTY_PRINT));
 
         try {
-            $this->destination->store($workingDirectory);
+            $stored = $this->destination->store($workingDirectory);
         } finally {
             File::deleteDirectory($workingDirectory);
         }
@@ -164,7 +168,7 @@ class BackupService
             Setting::updateSettings(['backup_last_run' => now()->toDateTimeString()]);
         }
 
-        return new BackupResult($identifier, $type, $includeDatabase, $includeStorage, Carbon::parse($metadata['created_at']), $metadata);
+        return new BackupResult($identifier, $type, $includeDatabase, $includeStorage, Carbon::parse($metadata['created_at']), $metadata, $stored->checksum);
     }
 
     protected function applyRetention(?int $retentionDays = null): void

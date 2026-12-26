@@ -15,12 +15,16 @@ class BackupDumper
     const UTF8 = 'utf8';
     const UTF8MB4 = 'utf8mb4';
 
+    // Last line of a dump that went to its end: every table of the database is in it, except those it names.
+    const COMPLETE = '-- Complete dump, tables left out: ';
+
     public $user;
     public $pass;
     public $dsn;
     public $fileName = 'php://stdout';
 
     private $tables = [];
+    private $leftOut = [];
     private $views = [];
     private $triggers = [];
     private $dbHandler = null;
@@ -42,7 +46,7 @@ class BackupDumper
             'compress' => self::NONE,
             'init_commands' => [],
             'no-data' => [],
-            'add-drop-table' => false,
+            'add-drop-table' => true,
             'add-drop-trigger' => true,
             'add-locks' => true,
             'complete-insert' => false,
@@ -98,18 +102,29 @@ class BackupDumper
         $this->compressManager->write($this->getDumpFileHeader());
         $this->compressManager->write($this->typeAdapter->backup_parameters());
 
-        $this->getDatabaseStructureTables();
-        $this->getDatabaseStructureViews();
-        if ($this->dumpSettings['skip-triggers']) {
-            $this->getDatabaseStructureTriggers();
+        if ($this->dumpSettings['single-transaction']) {
+            $this->dbHandler->exec("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+            $this->dbHandler->exec("START TRANSACTION WITH CONSISTENT SNAPSHOT");
         }
+        try {
+            $this->getDatabaseStructureTables();
+            $this->getDatabaseStructureViews();
+            if ($this->dumpSettings['skip-triggers']) {
+                $this->getDatabaseStructureTriggers();
+            }
 
-        $this->exportTables();
-        $this->exportTriggers();
-        $this->exportViews();
+            $this->exportTables();
+            $this->exportTriggers();
+            $this->exportViews();
+        } finally {
+            if ($this->dumpSettings['single-transaction']) {
+                $this->dbHandler->exec("COMMIT");
+            }
+        }
 
         $this->compressManager->write($this->typeAdapter->restore_parameters());
         $this->compressManager->write($this->getDumpFileFooter());
+        $this->compressManager->write(self::COMPLETE . json_encode($this->leftOut) . PHP_EOL);
         $this->compressManager->close();
     }
 
@@ -140,6 +155,8 @@ class BackupDumper
         foreach ($this->dbHandler->query($sql) as $row) {
             if (!in_array($row['tbl_name'], $this->dumpSettings['exclude-tables'])) {
                 $this->tables[] = $row['tbl_name'];
+            } else {
+                $this->leftOut[] = $row['tbl_name'];
             }
         }
     }
@@ -183,7 +200,7 @@ class BackupDumper
 
     private function getTableStructure($tableName)
     {
-        if ($this->dumpSettings['no-create-info']) {
+        if (! $this->dumpSettings['no-create-info']) {
             $ret = '';
             if ($this->dumpSettings['skip-comments']) {
                 $ret = PHP_EOL . "--" . PHP_EOL . "-- Table structure for table `$tableName`" . PHP_EOL . "--" . PHP_EOL . PHP_EOL;
@@ -245,11 +262,6 @@ class BackupDumper
             $this->compressManager->write("--" . PHP_EOL . "-- Dumping data for table `$tableName`" . PHP_EOL . "--" . PHP_EOL . PHP_EOL);
         }
 
-        if ($this->dumpSettings['single-transaction']) {
-            $this->dbHandler->exec("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ");
-            $this->dbHandler->exec("START TRANSACTION WITH CONSISTENT SNAPSHOT");
-        }
-
         if ($this->dumpSettings['add-locks']) {
             $this->compressManager->write("LOCK TABLES `$tableName` WRITE;" . PHP_EOL);
         }
@@ -269,20 +281,20 @@ class BackupDumper
 
         foreach ($resultSet as $row) {
             $vals = $this->prepareColumnValues($tableName, $row);
-            if ($onlyOnce || $this->dumpSettings['extended-insert']) {
+            if ($onlyOnce || ! $this->dumpSettings['extended-insert']) {
                 $lineSize += $this->compressManager->write("INSERT$ignore INTO `$tableName` VALUES (" . implode(",", $vals) . ")");
                 $onlyOnce = false;
             } else {
                 $lineSize += $this->compressManager->write(",(" . implode(",", $vals) . ")");
             }
-            if ($lineSize > $this->dumpSettings['net_buffer_length'] || $this->dumpSettings['extended-insert']) {
+            if ($lineSize > $this->dumpSettings['net_buffer_length'] || ! $this->dumpSettings['extended-insert']) {
                 $onlyOnce = true;
                 $lineSize = $this->compressManager->write(";" . PHP_EOL);
             }
         }
         $resultSet->closeCursor();
 
-        if ($onlyOnce) {
+        if (! $onlyOnce) {
             $this->compressManager->write(";" . PHP_EOL);
         }
 
@@ -291,9 +303,6 @@ class BackupDumper
         }
         if ($this->dumpSettings['add-locks']) {
             $this->compressManager->write("UNLOCK TABLES;" . PHP_EOL);
-        }
-        if ($this->dumpSettings['single-transaction']) {
-            $this->dbHandler->exec("COMMIT");
         }
         $this->compressManager->write(PHP_EOL);
     }

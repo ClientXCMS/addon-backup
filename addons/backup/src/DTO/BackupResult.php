@@ -12,7 +12,8 @@ class BackupResult
         public readonly bool $includesDatabase,
         public readonly bool $includesStorage,
         public readonly Carbon $createdAt,
-        public readonly array $metadata = []
+        public readonly array $metadata = [],
+        public readonly ?string $checksum = null
     ) {
     }
 

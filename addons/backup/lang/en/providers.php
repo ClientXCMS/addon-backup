@@ -44,6 +44,15 @@ return [
         'refresh_token' => 'Refresh Token',
         'folder' => 'Folder ID',
     ],
+    'credential_saved' => 'A value is saved: leave this field empty to keep it.',
+    'credential_needed' => 'The destination has changed: fill in the ":field" field again.',
+    'google' => [
+        'folder_help' => 'Optional: the identifier at the end of the address of the folder. Without it, the archives go to a “backups” folder at the root of the Drive.',
+        'refused' => 'Google refused these credentials: check the client ID, the client secret and the refresh token.',
+        'folder' => 'This Google Drive folder cannot be found, or this account cannot add and delete files in it.',
+        'unreachable' => 'Google Drive does not answer: check that the server can reach the Internet, then try again.',
+        'failed' => 'Google Drive did not accept the operation (:reason). The detail is written in the application log.',
+    ],
     'logs' => 'Backup Logs',
     'log' => [
         'date' => 'Date',
